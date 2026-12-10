@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shillong AVTD</title>
+  <style>
+    /* =========================================================================
+       MINIMALIST LIGHT DESIGN TOKENS
+       ========================================================================= */
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --text: #0f172a;
+      --text-2: #475569;
+      --text-3: #64748b;
+
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: #eef2ff;
+
+      /* BP Agent = Amber */
+      --bp-fg: #b45309;
+      --bp-bg: #fef3c7;
+      --bp-bd: #fde68a;
+
+      /* Regular = Sky */
+      --reg-fg: #0369a1;
+      --reg-bg: #e0f2fe;
+      --reg-bd: #bae6fd;
+
+      /* Statuses */
+      --rose-fg: #be123c; --rose-bg: #ffe4e6; --rose-bd: #fecdd3;
+      --violet-fg: #6d28d9; --violet-bg: #ede9fe; --violet-bd: #ddd6fe;
+      --amber-fg: #b45309; --amber-bg: #fef3c7; --amber-bd: #fde68a;
+      --emerald-fg: #047857; --emerald-bg: #d1fae5; --emerald-bd: #a7f3d0;
+      --slate-fg: #334155; --slate-bg: #f1f5f9; --slate-bd: #e2e8f0;
+
+      --radius: 8px;
+      --radius-sm: 6px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea { font-family: inherit; font-size: 12.5px; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .cap { text-transform: capitalize; }
+    .hidden { display: none !important; }
+
+    /* Global Drag Overlay */
+    body.drag-active::after {
+      content: "Drop CSV";
+      position: fixed;
+      inset: 8px;
+      border: 2px dashed var(--accent);
+      background: rgba(238, 242, 255, 0.72);
+      border-radius: 12px;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent);
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       STICKY HEADER & 3PX PROGRESS BAR
+       ========================================================================= */
+    .top-progress {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: transparent;
+      z-index: 100;
+      pointer-events: none;
+    }
+    .top-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.1s linear;
+    }
+
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .brand-badge {
+      background: var(--text);
+      color: #fff;
+      font-weight: 700;
+      font-size: 12.5px;
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      letter-spacing: -0.2px;
+    }
+
+    .center-input {
+      width: 82px;
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      color: var(--text-2);
+      font-weight: 600;
+      outline: none;
+    }
+    .center-input:focus { border-color: var(--accent); color: var(--text); background: #fff; }
+
+    .mwn-search-wrap {
+      flex: 1 1 260px;
+      max-width: 460px;
+      position: relative;
+      margin: 0 auto;
+    }
+
+    .mwn-search-input {
+      width: 100%;
+      padding: 6px 28px 6px 30px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .mwn-search-input:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px var(--accent-soft); }
+
+    .mwn-search-icon {
+      position: absolute;
+      left: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-3);
+      pointer-events: none;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .parse-inline {
+      font-size: 11.5px;
+      color: var(--accent);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Floating MWN Result Card */
+    .mwn-popover {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 0 16px;
+      position: relative;
+    }
+
+    .mwn-result-card {
+      margin: 8px 0 4px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* =========================================================================
+       BUTTONS, INPUTS, BADGES, SEGMENTED CONTROLS
+       ========================================================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.12s;
+    }
+    .btn:hover:not(:disabled) { background: var(--subtle); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-icon { padding: 6px; color: var(--text-2); }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+
+    .input, .select {
+      padding: 5px 9px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+    }
+    .input:focus, .select:focus { border-color: var(--accent); }
+
+    .seg {
+      display: inline-flex;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-2);
+      font-weight: 600;
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+    .seg-btn.active-bp { background: var(--bp-bg); color: var(--bp-fg); }
+    .seg-btn.active-reg { background: var(--reg-bg); color: var(--reg-fg); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .b-bp { background: var(--bp-bg); color: var(--bp-fg); border-color: var(--bp-bd); }
+    .b-reg { background: var(--reg-bg); color: var(--reg-fg); border-color: var(--reg-bd); }
+    .b-rose { background: var(--rose-bg); color: var(--rose-fg); border-color: var(--rose-bd); }
+    .b-violet { background: var(--violet-bg); color: var(--violet-fg); border-color: var(--violet-bd); }
+    .b-amber { background: var(--amber-bg); color: var(--amber-fg); border-color: var(--amber-bd); }
+    .b-emerald { background: var(--emerald-bg); color: var(--emerald-fg); border-color: var(--emerald-bd); }
+    .b-slate { background: var(--slate-bg); color: var(--slate-fg); border-color: var(--slate-bd); }
+    .b-indigo { background: var(--accent-soft); color: var(--accent); border-color: #c7d2fe; }
+
+    /* =========================================================================
+       TABS & MAIN LAYOUT
+       ========================================================================= */
+    .tabs-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .tabs-inner {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 0 16px;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 14px;
+      border: none;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--text-2);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .main {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 14px 16px 36px;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* =========================================================================
+       KPI STRIP & TOOLBARS
+       ========================================================================= */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .kpi-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 9px 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.12s;
+    }
+    .kpi-item:hover { border-color: var(--border-strong); }
+    .kpi-item.active { border-color: var(--accent); background: var(--accent-soft); }
+    .kpi-label { font-size: 11px; font-weight: 600; color: var(--text-3); }
+    .kpi-val { font-size: 19px; font-weight: 700; color: var(--text); margin-top: 2px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    /* =========================================================================
+       TABLES
+       ========================================================================= */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+    }
+
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12.5px; }
+
+    thead th {
+      background: var(--bg);
+      color: var(--text-3);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr.data-row:hover { background: var(--bg); cursor: pointer; }
+
+    .mwn-copy {
+      font-family: var(--mono);
+      font-weight: 600;
+      color: var(--accent);
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+    }
+    .mwn-copy:hover { text-decoration: underline; }
+
+    .detail-row td {
+      background: var(--bg);
+      padding: 10px 14px;
+    }
+    .detail-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 12px;
+    }
+    .detail-kv span { color: var(--text-3); margin-right: 4px; }
+    .detail-kv strong { color: var(--text); }
+
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    /* =========================================================================
+       DROPZONE & EMPTY STATES
+       ========================================================================= */
+    .empty-box {
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 44px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* =========================================================================
+       CARDS GRID (ROUTES, FEs, FINDER)
+       ========================================================================= */
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 12px;
+    }
+
+    .item-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title { font-size: 14px; font-weight: 700; color: var(--text); }
+    .sub-txt { font-size: 11.5px; color: var(--text-3); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .chip {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+    }
+
+    .mini-bar {
+      width: 64px;
+      height: 6px;
+      background: var(--reg-bg);
+      border-radius: 999px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .mini-bar-fill { height: 100%; background: var(--bp-fg); }
+
+    .audit-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--bp-bd);
+      background: var(--bp-bg);
+      color: var(--bp-fg);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .audit-pill.active { box-shadow: 0 0 0 2px var(--bp-fg); }
+
+    /* Bulk Layout */
+    .bulk-grid {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background: var(--text);
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 300;
+      box-shadow: var(--shadow-md);
+    }
+
+    @media (max-width: 860px) {
+      .bulk-grid { grid-template-columns: 1fr; }
+      .grid-cards { grid-template-columns: 1fr; }
+      .mwn-search-wrap { order: 3; max-width: none; flex: 1 1 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top 3px Streaming Progress Bar -->
+  <div class="top-progress"><div id="topProgressFill" class="top-progress-fill"></div></div>
+
+  <!-- =========================================================================
+       COMPACT STICKY HEADER
+       ========================================================================= -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <span class="brand-badge">Shillong AVTD</span>
+        <input id="centerInput" class="center-input" type="text" value="shillong" aria-label="Center">
+      </div>
+
+      <div class="mwn-search-wrap">
+        <svg class="mwn-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="headerMwnInput" class="mwn-search-input" type="text" placeholder="Search MWN...">
+      </div>
+
+      <div class="header-right">
+        <span id="parseInline" class="parse-inline mono hidden"></span>
+        <span id="loadedPill" class="badge b-emerald mono hidden"></span>
+        <button id="btnUpload" class="btn btn-primary" type="button">Upload CSV</button>
+        <button id="btnClear" class="btn btn-icon hidden" type="button" title="Clear">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+        </button>
+        <input id="csvInput" type="file" accept=".csv,text/csv" multiple class="hidden">
+      </div>
+    </div>
+
+    <!-- Instant MWN Floating/Inline Result -->
+    <div id="mwnPopover" class="mwn-popover hidden"></div>
+  </header>
+
+  <!-- =========================================================================
+       4-TAB NAVIGATION
+       ========================================================================= -->
+  <nav class="tabs-bar">
+    <div class="tabs-inner">
+      <button class="tab-btn active" data-tab="pQueue" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+        Queue
+      </button>
+      <button class="tab-btn" data-tab="pBulk" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>
+        Bulk MWN
+      </button>
+      <button class="tab-btn" data-tab="pFeRoutes" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 21.7C17.3 17 20 13 20 10a8 8 0 1 0-16 0c0 3 2.7 7 8 11.7z"/></svg>
+        FE &amp; Routes
+      </button>
+      <button class="tab-btn" data-tab="pFinder" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        Finder
+      </button>
+    </div>
+  </nav>
+
+  <!-- =========================================================================
+       MAIN WORKSPACE
+       ========================================================================= -->
+  <main class="main">
+
+    <!-- TAB 1: QUEUE -->
+    <section id="pQueue" class="panel active">
+      <div id="qEmpty" class="empty-box">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <div style="font-weight:700; font-size:14px;">Drop AVTD CSV</div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-primary" type="button" onclick="document.getElementById('csvInput').click()">Browse CSV</button>
+          <button id="btnQueuePreviewBase" class="btn" type="button">Preview Baseline</button>
+        </div>
+      </div>
+
+      <div id="qContent" class="hidden">
+        <!-- Clickable KPI Strip -->
+        <div id="qKpiStrip" class="kpi-strip">
+          <button class="kpi-item" data-kpi="all" type="button"><div class="kpi-label">Total</div><div class="kpi-val mono" id="kTotal">0</div></button>
+          <button class="kpi-item" data-kpi="pending" type="button"><div class="kpi-label">Pending</div><div class="kpi-val mono" style="color:var(--rose-fg);" id="kPending">0</div></button>
+          <button class="kpi-item" data-kpi="postcut" type="button"><div class="kpi-label">Post Cutoff</div><div class="kpi-val mono" style="color:var(--violet-fg);" id="kPostCut">0</div></button>
+          <button class="kpi-item" data-kpi="client" type="button"><div class="kpi-label">Client Issue</div><div class="kpi-val mono" style="color:var(--amber-fg);" id="kClient">0</div></button>
+          <button class="kpi-item" data-kpi="dispatched" type="button"><div class="kpi-label">Dispatched</div><div class="kpi-val mono" style="color:var(--emerald-fg);" id="kDisp">0</div></button>
+          <button class="kpi-item" data-kpi="bp" type="button"><div class="kpi-label">BP</div><div class="kpi-val mono" style="color:var(--bp-fg);" id="kBp">0</div></button>
+          <button class="kpi-item" data-kpi="reg" type="button"><div class="kpi-label">REG</div><div class="kpi-val mono" style="color:var(--reg-fg);" id="kReg">0</div></button>
+        </div>
+
+        <!-- Single Compact Toolbar -->
+        <div class="toolbar">
+          <select id="qRemSelect" class="select">
+            <option value="pend_post">Pending + Post Cutoff</option>
+            <option value="pending">Pending</option>
+            <option value="postcut">Post Cutoff</option>
+            <option value="client">Client Issue</option>
+            <option value="future">Future NTD</option>
+            <option value="dispatched">Dispatched</option>
+            <option value="all">All</option>
+          </select>
+
+          <div class="seg" id="qModeSeg">
+            <button class="seg-btn active" data-val="all" type="button">All</button>
+            <button class="seg-btn" data-val="agent" type="button">BP</button>
+            <button class="seg-btn" data-val="regular" type="button">REG</button>
+          </div>
+
+          <div class="seg" id="qPinSeg">
+            <button class="seg-btn active" data-val="all" type="button">All Pins</button>
+            <button class="seg-btn" data-val="0102" type="button">01/02</button>
+            <button class="seg-btn" data-val="other" type="button">Other</button>
+          </div>
+
+          <div class="seg" id="qPdtSeg">
+            <button class="seg-btn active" data-val="all" type="button">All</button>
+            <button class="seg-btn" data-val="B2C" type="button">B2C</button>
+            <button class="seg-btn" data-val="B2B" type="button">B2B</button>
+            <button class="seg-btn" data-val="Heavy" type="button">Heavy</button>
+          </div>
+
+          <select id="qRouteSelect" class="select"><option value="">All Routes</option></select>
+          <input id="qFilterInput" class="input" type="text" placeholder="Filter..." style="flex:1 1 140px;">
+          <button id="btnExportQueue" class="btn btn-primary" type="button">Export CSV</button>
+        </div>
+
+        <!-- Table -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>MWN</th>
+                <th>Route / Locality</th>
+                <th>Pin</th>
+                <th>PDT</th>
+                <th>Remarks</th>
+                <th>Primary FE</th>
+                <th>Alternates</th>
+              </tr>
+            </thead>
+            <tbody id="qTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="pager">
+          <span id="qPagerInfo" class="mono">0</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button id="qPrev" class="btn btn-sm" type="button">Prev</button>
+            <span id="qPageNum" class="mono">1/1</span>
+            <button id="qNext" class="btn btn-sm" type="button">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BULK MWN -->
+    <section id="pBulk" class="panel">
+      <div class="bulk-grid">
+        <div class="card" style="padding:12px; display:flex; flex-direction:column; gap:8px;">
+          <textarea id="bulkInput" class="input mono" rows="10" placeholder="Paste MWNs..." style="width:100%; resize:vertical;"></textarea>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="btnBulkLookup" class="btn btn-primary" type="button" style="flex:1;">Lookup</button>
+            <button id="btnBulkClear" class="btn" type="button">Clear</button>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+            <div class="seg" id="bulkModeSeg">
+              <button class="seg-btn active" data-val="all" type="button">All</button>
+              <button class="seg-btn" data-val="agent" type="button">BP</button>
+              <button class="seg-btn" data-val="regular" type="button">REG</button>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button id="btnBulkCopy" class="btn btn-sm" type="button">Copy</button>
+              <button id="btnBulkExport" class="btn btn-sm btn-primary" type="button">Export CSV</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>MWN</th>
+                <th>Status</th>
+                <th>Route / Locality</th>
+                <th>Pin</th>
+                <th>PDT</th>
+                <th>Primary FE</th>
+                <th>Alternates</th>
+              </tr>
+            </thead>
+            <tbody id="bulkTbody">
+              <tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-3);">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FE & ROUTES -->
+    <section id="pFeRoutes" class="panel">
+      <div id="t3Empty" class="empty-box">
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-primary" type="button" onclick="document.getElementById('csvInput').click()">Upload CSV</button>
+          <button id="btnT3PreviewBase" class="btn" type="button">Preview Baseline</button>
+        </div>
+      </div>
+
+      <div id="t3Content" class="hidden">
+        <div class="toolbar">
+          <div class="seg" id="t3SubSeg">
+            <button class="seg-btn active" data-val="routes" type="button">Routes</button>
+            <button class="seg-btn" data-val="fes" type="button">FEs</button>
+            <button class="seg-btn" data-val="pins" type="button">Pincodes</button>
+          </div>
+
+          <div class="seg" id="t3ModeSeg">
+            <button class="seg-btn active" data-val="all" type="button">All</button>
+            <button class="seg-btn" data-val="agent" type="button">BP</button>
+            <button class="seg-btn" data-val="regular" type="button">REG</button>
+          </div>
+
+          <button id="t3AuditPill" class="audit-pill mono" type="button">BP 01/02: —</button>
+
+          <input id="t3FilterInput" class="input" type="text" placeholder="Filter..." style="flex:1 1 160px;">
+        </div>
+
+        <div id="t3Body"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: FINDER (OFFLINE) -->
+    <section id="pFinder" class="panel">
+      <div class="toolbar">
+        <input id="finderInput" class="input" type="text" placeholder="Locality, Pincode, Route, or FE..." style="flex:1 1 260px;">
+        <div class="seg" id="finderModeSeg">
+          <button class="seg-btn active" data-val="all" type="button">All</button>
+          <button class="seg-btn" data-val="agent" type="button">BP</button>
+          <button class="seg-btn" data-val="regular" type="button">REG</button>
+        </div>
+        <div class="seg" id="finderPdtSeg">
+          <button class="seg-btn active" data-val="all" type="button">All</button>
+          <button class="seg-btn" data-val="B2C" type="button">B2C</button>
+          <button class="seg-btn" data-val="B2B" type="button">B2B</button>
+          <button class="seg-btn" data-val="Heavy" type="button">Heavy</button>
+        </div>
+      </div>
+      <div id="finderBody"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    /* =========================================================================
+       1. EMBEDDED 3-DAY SHILLONG BASELINE (Dec 8–10, 2026)
+       ========================================================================= */
+    const BASELINE = {"fe":{"Anderson Rani":{"id":"E84619","md":"regular","vt":"pickup truck","vn":"ML05Z5497","bp":"","tot":8,"pdt":{"B2B":4,"Heavy":3,"B2C":1},"routes":{"laitkor":6,"nongthymmai":1},"pins":{"793010":3,"793007":3,"793001":1,"793021":1},"locs":{"demthring":2,"gtc golf course":2,"nongkrem":1,"happy valley":1,"laitkor":1,"laitkor rngi":1}},"Bakynjai Tiewmon":{"id":"BPFE2513537","md":"agent","vt":"pickup truck","vn":"AR02B4170","bp":"B2B-BP-THE-ARK-PNK-MawiongI-5612","tot":31,"pdt":{"Heavy":15,"B2B":9,"B2C":7},"routes":{"nongthymmai":13,"laitkor":7,"laitumkhra":2,"mawlai":2,"laban":1},"pins":{"793014":13,"793021":8,"793015":2,"793001":2,"793010":1,"793004":1},"locs":{"mawblei":4,"nongthymmai":3,"happy valley":2,"jingkieng":2,"indian institute of management":2,"madanryting":2,"st xavier school":2,"demthring":1,"police beat house":1,"mawlai mawdatbaki":1}},"Bankyrshan Kharbani":{"id":"E37156","md":"regular","vt":"mini truck (ace)","vn":"ML05U7671","bp":"","tot":17,"pdt":{"Heavy":9,"B2B":6,"B2C":2},"routes":{"mawlai":7,"rynjha":5,"neighrims":3},"pins":{"793006":5,"793016":3,"793018":3,"793022":2,"793008":1,"793017":1},"locs":{"mawlai mawdatbaki":3,"rynjah":2,"mawdiangdiang":2,"mawtawar":1,"umjapung":1,"lumsohphoh":1,"mawiong":1,"mawlai":1,"nongmynsong":1,"umsawli":1}},"Banshanlang Lyngkhoi":{"id":"BPFE2398128","md":"agent","vt":"pickup truck","vn":"ML05T6888","bp":"B2B-BP-THE-ARK-PNK-MawiongI-5612","tot":15,"pdt":{"B2B":14,"Heavy":1},"routes":{"laban":4,"barabazar":3,"police bazar":3,"neighrims":2,"upper shillong":2,"pynthorbah":1},"pins":{"793001":9,"793002":4,"793018":2},"locs":{"iewduh":2,"neigrihms hospital":1,"mawdiangdiang":1,"bara pather":1,"barabazar":1,"bara bazar":1,"upper mawprem":1,"jail road":1,"police bazar":1,"heiga hotel":1}},"Barwinstar Sangma":{"id":"E70068","md":"regular","vt":"van (or eeco)","vn":"ML05AJ2656","bp":"","tot":48,"pdt":{"B2C":28,"Heavy":14,"B2B":6},"routes":{"laban":42,"upper shillong":4},"pins":{"793004":45,"793001":3},"locs":{"laban":12,"lumparing":7,"bishnupur":6,"law sohtun":4,"kenchs trace":4,"harisava":3,"oxford hill":3,"rilbong":2,"lumsohphoh":2,"nongrum":1}},"Bevankupar Synrem":{"id":"E32230","md":"regular","vt":"van (or eeco)","vn":"ML05DH5429","bp":"","tot":25,"pdt":{"B2C":15,"Heavy":6,"B2B":4},"routes":{"mawlai":25},"pins":{"793016":15,"793017":9,"793008":1},"locs":{"mawiong rim":8,"mawiong":6,"mawlai mawdatbaki":3,"mawlai iewrynghep indoor stadium":3,"mawlai nongkwar":2,"1st mlp battalion":1,"nongkwar":1,"mawlai":1}},"Eric Sohtun":{"id":"E69941","md":"regular","vt":"van (or eeco)","vn":"ML05AP3465","bp":"","tot":62,"pdt":{"B2C":32,"Heavy":27,"B2B":3},"routes":{"laitkor":31,"nongthymmai":26,"rynjha":4},"pins":{"793021":27,"793014":15,"793007":11,"793010":4,"793001":3,"793006":1},"locs":{"madanryting":13,"happy valley":9,"nongthymmai":7,"mawblei":7,"laitkor":4,"demthring":3,"gtc golf course":2,"indian institute of management":2,"jingkieng":2,"lumbasuk a":2}},"Farkenstar Thabah":{"id":"E86910","md":"regular","vt":"van (or eeco)","vn":"ML05DG7058","bp":"","tot":57,"pdt":{"B2C":36,"Heavy":18,"B2B":3},"routes":{"mawlai":56},"pins":{"793022":21,"793008":20,"793017":15,"793001":1},"locs":{"mawlai mawdatbaki":40,"north eastern hill university":8,"umshing mawkynroh":3,"mawlai umjaiur":2,"mawtawar":1,"mawkynroh":1,"mawroh":1}},"Franky Nongbri":{"id":"E73549","md":"regular","vt":"pickup truck","vn":"ML05Z5497","bp":"","tot":2,"pdt":{"Heavy":1,"B2B":1},"routes":{"nongthymmai":1,"laitkor":1},"pins":{"793021":1,"793007":1},"locs":{"demthring":1,"madanryting":1}},"Jake Macauley Kharbani":{"id":"BPFE1834032","md":"agent","vt":"pickup truck","vn":"ML05AF3397","bp":"B2B-BP-THE-ARK-PNK-MawiongI-5612","tot":22,"pdt":{"B2B":21,"B2C":1},"routes":{"mawlai":12,"pynthorbah":4,"police bazar":3,"laban":3},"pins":{"793016":10,"793001":7,"793002":2,"793011":2,"793017":1},"locs":{"mawiong rim":9,"neepco office":2,"thana road":1,"lachumiere":1,"mawlai nongkwar":1,"mawlai mawdatbaki":1,"police bazar":1,"kharmalki":1,"mawiong":1,"pynthorbah":1}},"Jefricster Shylla":{"id":"E87076","md":"regular","vt":"pickup truck","vn":"ML136112","bp":"","tot":22,"pdt":{"B2B":14,"Heavy":7,"B2C":1},"routes":{"laitumkhra":11,"laban":7,"nongthymmai":3},"pins":{"793003":11,"793004":6,"793001":2,"793014":2,"793011":1},"locs":{"laitumkhrah":5,"risa colony":2,"laban":2,"kenchs trace":2,"nongrim hills":2,"lumparing":2,"law sohtun":1,"bm tower":1,"rilbong":1,"nongrim":1}},"Jerry Mawthoh":{"id":"BPFE1700317","md":"agent","vt":"pickup truck","vn":"ML05U0329","bp":"B2B-BP-THE-ARK-PNK-MawiongI-5612","tot":25,"pdt":{"B2B":21,"Heavy":4},"routes":{"police bazar":18,"laban":5,"barabazar":2},"pins":{"793001":24,"793002":1},"locs":{"police bazar":5,"keating road":3,"gs road":3,"jail road":3,"lachumiere":2,"lady hydari park":1,"heiga hotel":1,"malki":1,"mawlonghat":1,"mawkhar":1}},"Josis Thangkhiew":{"id":"E87001","md":"regular","vt":"van (or eeco)","vn":"ML05EE5547","bp":"","tot":22,"pdt":{"B2C":12,"Heavy":8,"B2B":2},"routes":{"upper shillong":19},"pins":{"793005":10,"793001":9,"793009":2,"793004":1},"locs":{"upper shillong":9,"nongkseh":4,"air force museum":3,"lummawbah":2,"mawklot":1,"kynton":1}},"Kyrshan Kurbah":{"id":"BPFE1697282","md":"agent","vt":"pickup truck","vn":"ML05W0121","bp":"B2B-BP-THE-ARK-PNK-MawiongI-5612","tot":86,"pdt":{"B2C":46,"B2B":26,"Heavy":14},"routes":{"police bazar":55,"upper shillong":20,"barabazar":6,"pynthorbah":3,"mawlai":1,"laban":1},"pins":{"793001":53,"793002":32,"793004":1},"locs":{"police bazar":16,"jaiaw":9,"jail road":5,"ferndale apartment":5,"quinton road":4,"lama villa":3,"glorys plaza":3,"bara pather":3,"riatsamthiah":2,"upper mawprem":2}},"Merrylyne Marbaniang":{"id":"BPFE1815096","md":"agent","vt":"pickup truck","vn":"ML05AF5080","bp":"B2B-BP-THE-ARK-PNK-MawiongI-5612","tot":97,"pdt":{"B2C":64,"Heavy":17,"B2B":16},"routes":{"pynthorbah":56,"laban":25,"police bazar":8,"barabazar":3,"rynjha":1,"nongthymmai":1,"laitumkhra":1},"pins":{"793001":81,"793011":5,"793003":4,"793002":2,"793019":2,"793006":1},"locs":{"pynthorbah":14,"lachumiere":8,"dhankheti":7,"langkyrding":6,"lumshyiap":6,"demsein iong":4,"malki":4,"polo hills":4,"lachumier":3,"golf links":3}},"Prem Mahato":{"id":"E73356","md":"regular","vt":"pickup truck","vn":"ML136112","bp":"","tot":8,"pdt":{"Heavy":4,"B2C":2,"B2B":2},"routes":{"laitumkhra":8},"pins":{"793003":8},"locs":{"laitumkhrah":4,"yalana hotel":2,"national institute of technology":1,"don bosco square":1}},"Rheidolberg Rympei":{"id":"E37151","md":"regular","vt":"mini truck (ace)","vn":"ML05AC2528","bp":"","tot":53,"pdt":{"B2C":45,"Heavy":7,"B2B":1},"routes":{"neighrims":41,"pynthorbah":10},"pins":{"793018":23,"793019":16,"793012":6,"793001":3,"793011":2,"793006":1},"locs":{"nongmynsong":17,"neigrihms":12,"mawpat":6,"mawdiangdiang":3,"langkyrding":3,"umpling":2,"umsawli":1,"pynthorumkhrah":1,"dongkamon":1,"sudarshanpur":1}},"Samwel Kharmyndai":{"id":"E71200","md":"regular","vt":"mini truck (ace)","vn":"ML10G5970","bp":"","tot":77,"pdt":{"B2C":53,"Heavy":22,"B2B":2},"routes":{"rynjha":58,"nongthymmai":18,"neighrims":1},"pins":{"793006":53,"793014":14,"793001":6,"793007":3,"793015":1},"locs":{"umpling":19,"rynjah":11,"pohkseh":9,"nongrah":9,"lapalang":5,"nongthymmai":4,"mawlynrei":3,"st john whitehall school":2,"nongrim":2,"nongrum":2}},"Vincent Lamare":{"id":"E86911","md":"regular","vt":"mini truck (ace)","vn":"ML05U8104","bp":"","tot":128,"pdt":{"B2C":101,"Heavy":19,"B2B":8},"routes":{"laitumkhra":100,"nongthymmai":20,"pynthorbah":2,"upper shillong":1},"pins":{"793003":104,"793014":14,"793011":5,"793001":3,"793002":1,"793006":1},"locs":{"nongrim hills":31,"laitumkhrah":25,"moti nagar":8,"cleve colony":6,"nongrimmaw":5,"risa colony":4,"nongrimbah road":3,"jingkieng":3,"motinagar":3,"nongrim":3}},"Wiselyson Nongrum":{"id":"BPFE1697321","md":"agent","vt":"super ace (7/7.5ft)","vn":"ML10D0598","bp":"B2B-BP-THE-ARK-PNK-MawiongI-5612","tot":64,"pdt":{"B2C":26,"Heavy":19,"B2B":19},"routes":{"barabazar":44,"police bazar":17,"upper shillong":2,"pynthorbah":1},"pins":{"793002":48,"793001":15,"793011":1},"locs":{"barabazar":16,"gs road":9,"bara bazar":8,"mawkhar":5,"wahthapbroo":4,"mission compound":3,"motphran":3,"synod complex":3,"paltan bazaar":2,"lumdiengjri":1}},"kajal koch":{"id":"E58884","md":"regular","vt":"van (or eeco)","vn":"ML05BT9359","bp":"","tot":15,"pdt":{"B2B":15},"routes":{"mawlai":15},"pins":{"793016":14,"793017":1},"locs":{"mawiong rim":14,"mawlai iewrynghep indoor stadium":1}}},"routes":{"barabazar":{"all":{"Wiselyson Nongrum":44,"Kyrshan Kurbah":6,"Merrylyne Marbaniang":3,"Banshanlang Lyngkhoi":3,"Jerry Mawthoh":2},"pdt":{"B2B":{"Wiselyson Nongrum":13,"Banshanlang Lyngkhoi":3,"Jerry Mawthoh":2},"B2C":{"Wiselyson Nongrum":14,"Kyrshan Kurbah":6,"Merrylyne Marbaniang":3},"Heavy":{"Wiselyson Nongrum":17}},"bp":"THE ARK PNK FIX MG","ag":58,"reg":0,"pins":{"793002":72,"793001":21},"locs":{"barabazar":25,"bara bazar":11,"wahthapbroo":5,"qualapatty":5,"synod complex":4,"motphran":4,"civil hospital":4,"lumdiengjri":4,"paltan bazaar":4,"mission compound":3,"garikhana":3,"mawlonghat":3,"lachumiere":2,"mawkhar":2,"umsohsun":2,"ewduh":2,"iewduh":2,"jaiaw":2}},"laban":{"all":{"Barwinstar Sangma":42,"Merrylyne Marbaniang":25,"Jefricster Shylla":7,"Jerry Mawthoh":5,"Banshanlang Lyngkhoi":4,"Jake Macauley Kharbani":3,"Bakynjai Tiewmon":1,"Kyrshan Kurbah":1},"pdt":{"B2B":{"Barwinstar Sangma":6,"Jefricster Shylla":5,"Jake Macauley Kharbani":3,"Merrylyne Marbaniang":3,"Jerry Mawthoh":3,"Banshanlang Lyngkhoi":3,"Bakynjai Tiewmon":1,"Kyrshan Kurbah":1},"B2C":{"Barwinstar Sangma":25,"Merrylyne Marbaniang":17},"Heavy":{"Barwinstar Sangma":11,"Merrylyne Marbaniang":5,"Jerry Mawthoh":2,"Jefricster Shylla":2,"Banshanlang Lyngkhoi":1}},"bp":"","ag":39,"reg":49,"pins":{"793004":72,"793001":62,"793002":3},"locs":{"laban":21,"lumparing":15,"lachumiere":11,"dhankheti":11,"kenchs trace":10,"malki":7,"bishnupur":7,"lachumier":6,"harisava":6,"kharmalki":5,"barik point":4,"oxford hill":4,"heiga hotel":3,"law sohtun":3,"lady hydari park":3,"rilbong":3,"marbaniang":2,"sankardev college":2}},"laitkor":{"all":{"Eric Sohtun":31,"Bakynjai Tiewmon":7,"Anderson Rani":6,"Franky Nongbri":1},"pdt":{"B2B":{"Anderson Rani":4,"Bakynjai Tiewmon":3,"Eric Sohtun":1,"Franky Nongbri":1},"B2C":{"Eric Sohtun":13,"Anderson Rani":1,"Bakynjai Tiewmon":1},"Heavy":{"Eric Sohtun":17,"Bakynjai Tiewmon":3,"Anderson Rani":1}},"bp":"","ag":7,"reg":38,"pins":{"793007":28,"793021":25,"793010":10,"793002":2,"793001":1},"locs":{"madanryting":15,"happy valley":15,"mawblei":10,"gtc golf course":7,"laitkor":5,"assam regimental centre":3,"demthring":2,"dymmiew":2,"laitkor peak":2,"nongkrem":1,"laitkor rngi":1,"rani motors":1}},"laitumkhra":{"all":{"Vincent Lamare":100,"Jefricster Shylla":11,"Prem Mahato":8,"Bakynjai Tiewmon":2,"Merrylyne Marbaniang":1},"pdt":{"B2B":{"Vincent Lamare":7,"Jefricster Shylla":6,"Prem Mahato":2,"Bakynjai Tiewmon":1},"B2C":{"Vincent Lamare":80,"Prem Mahato":2,"Bakynjai Tiewmon":1,"Jefricster Shylla":1,"Merrylyne Marbaniang":1},"Heavy":{"Vincent Lamare":13,"Jefricster Shylla":4,"Prem Mahato":4}},"bp":"","ag":3,"reg":119,"pins":{"793003":192,"793014":9,"793011":8,"793001":5,"793006":2},"locs":{"laitumkhrah":55,"nongrim hills":53,"nongrimmaw":11,"cleve colony":10,"yalana hotel":9,"nongrim":7,"upland road":6,"nongrimbah road":5,"nazareth hospital":5,"risa colony":4,"nongkynrih":4,"police beat house":4,"upper new colony":3,"dhankheti":3,"branto complex":2,"tripura castle":2,"don bosco square":2,"kesamon house":2}},"mawlai":{"all":{"Farkenstar Thabah":56,"Bevankupar Synrem":25,"kajal koch":15,"Jake Macauley Kharbani":12,"Bankyrshan Kharbani":7,"Bakynjai Tiewmon":2,"Kyrshan Kurbah":1},"pdt":{"B2B":{"kajal koch":15,"Jake Macauley Kharbani":11,"Bevankupar Synrem":4,"Bankyrshan Kharbani":3,"Farkenstar Thabah":3,"Kyrshan Kurbah":1},"B2C":{"Farkenstar Thabah":35,"Bevankupar Synrem":15,"Bankyrshan Kharbani":2,"Jake Macauley Kharbani":1,"Bakynjai Tiewmon":1},"Heavy":{"Farkenstar Thabah":18,"Bevankupar Synrem":6,"Bankyrshan Kharbani":2,"Bakynjai Tiewmon":1}},"bp":"","ag":15,"reg":103,"pins":{"793016":84,"793017":58,"793008":43,"793022":31,"793002":8,"793001":3},"locs":{"mawlai mawdatbaki":82,"mawiong rim":55,"mawiong":22,"mawlai nongkwar":17,"north eastern hill university":12,"mawlai":7,"mawlai iewrynghep indoor stadium":6,"jaiaw":6,"umshing mawkynroh":3,"mawlai umjaiur":3,"nongkwar":2,"mawtawar":2,"pearly dew higher secondary school":2,"mawkynroh":2,"mawroh":2,"umjapung":1,"1st mlp battalion":1}},"neighrims":{"all":{"Rheidolberg Rympei":41,"Bankyrshan Kharbani":3,"Banshanlang Lyngkhoi":2,"Samwel Kharmyndai":1},"pdt":{"B2B":{"Banshanlang Lyngkhoi":2,"Bankyrshan Kharbani":2,"Rheidolberg Rympei":1},"B2C":{"Rheidolberg Rympei":34},"Heavy":{"Rheidolberg Rympei":6,"Samwel Kharmyndai":1,"Bankyrshan Kharbani":1}},"bp":"","ag":2,"reg":45,"pins":{"793018":29,"793019":17,"793012":7,"793001":3,"793006":3,"793011":2,"788160":2},"locs":{"nongmynsong":18,"neigrihms":12,"mawdiangdiang":8,"mawpat":7,"umpling":3,"rynjah":2,"sudarshanpur":2,"dongkamon":2,"neigrihms hospital":1,"pynthorumkhrah":1}},"nongthymmai":{"all":{"Eric Sohtun":26,"Vincent Lamare":20,"Samwel Kharmyndai":18,"Bakynjai Tiewmon":13,"Jefricster Shylla":3,"Anderson Rani":1,"Merrylyne Marbaniang":1,"Franky Nongbri":1},"pdt":{"B2B":{"Bakynjai Tiewmon":4,"Jefricster Shylla":3,"Eric Sohtun":2,"Vincent Lamare":1},"B2C":{"Vincent Lamare":16,"Eric Sohtun":16,"Samwel Kharmyndai":16,"Bakynjai Tiewmon":3,"Merrylyne Marbaniang":1},"Heavy":{"Eric Sohtun":8,"Bakynjai Tiewmon":6,"Vincent Lamare":3,"Samwel Kharmyndai":2,"Anderson Rani":1,"Franky Nongbri":1}},"bp":"","ag":14,"reg":69,"pins":{"793014":76,"793003":17,"793021":15,"793001":10,"793006":1,"793015":1},"locs":{"nongthymmai":23,"moti nagar":10,"jingkieng":9,"demthring":7,"indian institute of management":6,"madanryting":6,"shillong school":5,"nongrim hills":4,"sawlad":4,"lumbasuk a":4,"risa colony":3,"pohkseh":3,"lumsohphoh":3,"st xavier school":3,"nongrim":3,"motinagar":3,"marbaniang":2,"nongshilliang":2}},"police bazar":{"all":{"Kyrshan Kurbah":55,"Jerry Mawthoh":18,"Wiselyson Nongrum":17,"Merrylyne Marbaniang":8,"Jake Macauley Kharbani":3,"Banshanlang Lyngkhoi":3},"pdt":{"B2B":{"Kyrshan Kurbah":19,"Jerry Mawthoh":16,"Wiselyson Nongrum":4,"Jake Macauley Kharbani":3,"Banshanlang Lyngkhoi":3,"Merrylyne Marbaniang":2},"B2C":{"Kyrshan Kurbah":29,"Wiselyson Nongrum":11,"Merrylyne Marbaniang":5},"Heavy":{"Kyrshan Kurbah":7,"Jerry Mawthoh":2,"Wiselyson Nongrum":2,"Merrylyne Marbaniang":1}},"bp":"THE ARK PNK FIX MG","ag":104,"reg":0,"pins":{"793001":193,"793002":30,"793003":2},"locs":{"police bazar":39,"gs road":26,"jail road":23,"wahingdoh":12,"mawkhar":10,"quinton road":10,"umsohsun":8,"lachumiere":7,"shillong general post office":7,"keating road":7,"glorys plaza":5,"riatsamthiah":5,"gold digital cinema":5,"ferndale apartment":5,"community hall cum creche wahingdoh":4,"lady keane college":3,"thana road":2,"mg road":2}},"pynthorbah":{"all":{"Merrylyne Marbaniang":56,"Rheidolberg Rympei":10,"Jake Macauley Kharbani":4,"Kyrshan Kurbah":3,"Vincent Lamare":2,"Wiselyson Nongrum":1,"Banshanlang Lyngkhoi":1},"pdt":{"B2B":{"Merrylyne Marbaniang":11,"Jake Macauley Kharbani":4,"Banshanlang Lyngkhoi":1},"B2C":{"Merrylyne Marbaniang":37,"Rheidolberg Rympei":10,"Vincent Lamare":2,"Wiselyson Nongrum":1},"Heavy":{"Merrylyne Marbaniang":8,"Kyrshan Kurbah":3}},"bp":"THE ARK PNK FIX MG","ag":65,"reg":12,"pins":{"793001":79,"793019":13,"793011":12,"793002":9,"793003":5,"793018":1,"793012":1},"locs":{"pynthorbah":22,"langkyrding":11,"nongmynsong":10,"lumshyiap":9,"demsein iong":8,"polo hills":7,"neepco":5,"mawpun":5,"neepco office":4,"golf links":4,"hotel polo towers":3,"lawmali pyllun":2,"nongkynrih":2,"shyiap":2,"riatsamthiah":2,"software technology parks of india":2,"barabazar":2,"mawlonghat":2}},"rynjha":{"all":{"Samwel Kharmyndai":58,"Bankyrshan Kharbani":5,"Eric Sohtun":4,"Merrylyne Marbaniang":1},"pdt":{"B2B":{"Samwel Kharmyndai":2,"Bankyrshan Kharbani":1},"B2C":{"Samwel Kharmyndai":37,"Eric Sohtun":3},"Heavy":{"Samwel Kharmyndai":19,"Bankyrshan Kharbani":4,"Merrylyne Marbaniang":1,"Eric Sohtun":1}},"bp":"","ag":1,"reg":67,"pins":{"793006":100,"793007":5,"793001":5,"793021":4},"locs":{"umpling":26,"rynjah":19,"nongrah":18,"pohkseh":15,"lapalang":13,"mawlynrei":4,"nongrum":4,"r r colony":4,"madanryting":4,"hill crest higher secondary":3,"rynjah bazar":2,"luther christian university":1}},"upper shillong":{"all":{"Kyrshan Kurbah":20,"Josis Thangkhiew":19,"Barwinstar Sangma":4,"Wiselyson Nongrum":2,"Banshanlang Lyngkhoi":2,"Vincent Lamare":1},"pdt":{"B2B":{"Kyrshan Kurbah":5,"Wiselyson Nongrum":2,"Banshanlang Lyngkhoi":2,"Josis Thangkhiew":2},"B2C":{"Josis Thangkhiew":12,"Kyrshan Kurbah":11,"Barwinstar Sangma":3,"Vincent Lamare":1},"Heavy":{"Josis Thangkhiew":5,"Kyrshan Kurbah":4,"Barwinstar Sangma":1}},"bp":"THE ARK PNK FIX MG","ag":24,"reg":24,"pins":{"793002":65,"793005":20,"793001":13,"793004":6,"793009":4,"793121":3},"locs":{"upper shillong":13,"jaiaw":9,"upper mawprem":8,"nongkseh":8,"bishop falls":7,"j b cantt":7,"bara pather":7,"lama villa":5,"sngithiang":4,"jhalupara":4,"air force museum":3,"law sohtun":3,"lummawbah":3,"laimer":2,"roberts hospital":2,"dymmiew":2,"lumlyer":2,"lower mawprem":2}}},"locs":{"air force museum":{"r":"upper shillong","p":"793005","fe":{"Josis Thangkhiew":3}},"bara bazar":{"r":"barabazar","p":"793002","fe":{"Wiselyson Nongrum":8,"Banshanlang Lyngkhoi":1}},"bara pather":{"r":"upper shillong","p":"793002","fe":{"Kyrshan Kurbah":3,"Banshanlang Lyngkhoi":1}},"barabazar":{"r":"barabazar","p":"793002","fe":{"Wiselyson Nongrum":16,"Banshanlang Lyngkhoi":1}},"barik point":{"r":"laban","p":"793001","fe":{"Merrylyne Marbaniang":2}},"bishnupur":{"r":"laban","p":"793004","fe":{"Barwinstar Sangma":6}},"bishop falls":{"r":"upper shillong","p":"793002","fe":{"Kyrshan Kurbah":2}},"civil hospital":{"r":"barabazar","p":"793001","fe":{"Merrylyne Marbaniang":2,"Wiselyson Nongrum":1}},"cleve colony":{"r":"laitumkhra","p":"793003","fe":{"Vincent Lamare":6}},"community hall cum creche wahingdoh":{"r":"police bazar","p":"793002","fe":{"Kyrshan Kurbah":2}},"dc office":{"r":"police bazar","p":"793001","fe":{"Kyrshan Kurbah":2}},"demsein iong":{"r":"pynthorbah","p":"793011","fe":{"Merrylyne Marbaniang":4,"Vincent Lamare":2}},"demthring":{"r":"nongthymmai","p":"793021","fe":{"Eric Sohtun":3,"Anderson Rani":2,"Bakynjai Tiewmon":1,"Franky Nongbri":1}},"dhankheti":{"r":"laban","p":"793001","fe":{"Merrylyne Marbaniang":7,"Vincent Lamare":1}},"ferndale apartment":{"r":"police bazar","p":"793001","fe":{"Kyrshan Kurbah":5}},"garikhana":{"r":"barabazar","p":"793002","fe":{"Kyrshan Kurbah":2}},"glorys plaza":{"r":"police bazar","p":"793001","fe":{"Kyrshan Kurbah":3}},"golf links":{"r":"pynthorbah","p":"793001","fe":{"Merrylyne Marbaniang":3}},"gs road":{"r":"police bazar","p":"793002","fe":{"Wiselyson Nongrum":9,"Jerry Mawthoh":3,"Kyrshan Kurbah":1}},"gtc golf course":{"r":"laitkor","p":"793007","fe":{"Anderson Rani":2,"Eric Sohtun":2}},"happy valley":{"r":"laitkor","p":"793007","fe":{"Eric Sohtun":9,"Bakynjai Tiewmon":2,"Anderson Rani":1}},"harisava":{"r":"laban","p":"793004","fe":{"Barwinstar Sangma":3,"Kyrshan Kurbah":1}},"heiga hotel":{"r":"laban","p":"793001","fe":{"Jerry Mawthoh":1,"Banshanlang Lyngkhoi":1}},"hill crest higher secondary":{"r":"rynjha","p":"793006","fe":{"Samwel Kharmyndai":2}},"hotel polo towers":{"r":"pynthorbah","p":"793001","fe":{"Merrylyne Marbaniang":1,"Kyrshan Kurbah":1}},"iewduh":{"r":"barabazar","p":"793001","fe":{"Banshanlang Lyngkhoi":2,"Wiselyson Nongrum":1}},"indian institute of management":{"r":"nongthymmai","p":"793014","fe":{"Bakynjai Tiewmon":2,"Eric Sohtun":2}},"jaiaw":{"r":"upper shillong","p":"793002","fe":{"Kyrshan Kurbah":9}},"jail road":{"r":"police bazar","p":"793001","fe":{"Kyrshan Kurbah":5,"Jerry Mawthoh":3,"Banshanlang Lyngkhoi":1,"Merrylyne Marbaniang":1}},"jingkieng":{"r":"nongthymmai","p":"793014","fe":{"Vincent Lamare":3,"Bakynjai Tiewmon":2,"Eric Sohtun":2}},"keating road":{"r":"police bazar","p":"793001","fe":{"Jerry Mawthoh":3,"Kyrshan Kurbah":2}},"kenchs trace":{"r":"laban","p":"793004","fe":{"Barwinstar Sangma":4,"Jefricster Shylla":2}},"kharmalki":{"r":"laban","p":"793001","fe":{"Merrylyne Marbaniang":2,"Jake Macauley Kharbani":1}},"laban":{"r":"laban","p":"793004","fe":{"Barwinstar Sangma":12,"Jefricster Shylla":2,"Bakynjai Tiewmon":1}},"lachumier":{"r":"laban","p":"793001","fe":{"Merrylyne Marbaniang":3}},"lachumiere":{"r":"laban","p":"793001","fe":{"Merrylyne Marbaniang":8,"Jerry Mawthoh":2,"Jake Macauley Kharbani":1}},"lady hydari park":{"r":"laban","p":"793001","fe":{"Jerry Mawthoh":1,"Merrylyne Marbaniang":1}},"laitkor":{"r":"laitkor","p":"793010","fe":{"Eric Sohtun":4,"Anderson Rani":1}},"laitumkhrah":{"r":"laitumkhra","p":"793003","fe":{"Vincent Lamare":25,"Jefricster Shylla":5,"Prem Mahato":4}},"lama villa":{"r":"upper shillong","p":"793002","fe":{"Kyrshan Kurbah":3}},"langkyrding":{"r":"pynthorbah","p":"793001","fe":{"Merrylyne Marbaniang":6,"Rheidolberg Rympei":3}},"lapalang":{"r":"rynjha","p":"793006","fe":{"Samwel Kharmyndai":5,"Bankyrshan Kharbani":1}},"law sohtun":{"r":"laban","p":"793004","fe":{"Barwinstar Sangma":4,"Jefricster Shylla":1}},"lumbasuk a":{"r":"nongthymmai","p":"793014","fe":{"Eric Sohtun":2}},"lummawbah":{"r":"upper shillong","p":"793005","fe":{"Josis Thangkhiew":2}},"lumparing":{"r":"laban","p":"793004","fe":{"Barwinstar Sangma":7,"Jefricster Shylla":2}},"lumshyiap":{"r":"pynthorbah","p":"793001","fe":{"Merrylyne Marbaniang":6}},"lumsohphoh":{"r":"nongthymmai","p":"793014","fe":{"Barwinstar Sangma":2,"Bankyrshan Kharbani":1,"Bakynjai Tiewmon":1,"Vincent Lamare":1}},"madanryting":{"r":"laitkor","p":"793021","fe":{"Eric Sohtun":13,"Bakynjai Tiewmon":2,"Franky Nongbri":1}},"malki":{"r":"laban","p":"793001","fe":{"Merrylyne Marbaniang":4,"Jerry Mawthoh":1}},"marbaniang":{"r":"laban","p":"793001","fe":{"Barwinstar Sangma":1,"Vincent Lamare":1,"Merrylyne Marbaniang":1}},"mawblei":{"r":"laitkor","p":"793021","fe":{"Eric Sohtun":7,"Bakynjai Tiewmon":4}},"mawdiangdiang":{"r":"neighrims","p":"793018","fe":{"Rheidolberg Rympei":3,"Bankyrshan Kharbani":2,"Banshanlang Lyngkhoi":1}},"mawiong":{"r":"mawlai","p":"793016","fe":{"Bevankupar Synrem":6,"Bankyrshan Kharbani":1,"Bakynjai Tiewmon":1,"Jake Macauley Kharbani":1}},"mawiong rim":{"r":"mawlai","p":"793016","fe":{"kajal koch":14,"Jake Macauley Kharbani":9,"Bevankupar Synrem":8}},"mawkhar":{"r":"police bazar","p":"793001","fe":{"Wiselyson Nongrum":5,"Jerry Mawthoh":1}},"mawlai":{"r":"mawlai","p":"793016","fe":{"Bankyrshan Kharbani":1,"Bevankupar Synrem":1}},"mawlai iewrynghep indoor stadium":{"r":"mawlai","p":"793017","fe":{"Bevankupar Synrem":3,"kajal koch":1}},"mawlai mawdatbaki":{"r":"mawlai","p":"793008","fe":{"Farkenstar Thabah":40,"Bankyrshan Kharbani":3,"Bevankupar Synrem":3,"Jake Macauley Kharbani":1}},"mawlai nongkwar":{"r":"mawlai","p":"793017","fe":{"Bevankupar Synrem":2,"Jake Macauley Kharbani":1}},"mawlai umjaiur":{"r":"mawlai","p":"793008","fe":{"Farkenstar Thabah":2}},"mawlonghat":{"r":"barabazar","p":"793002","fe":{"Jerry Mawthoh":1,"Wiselyson Nongrum":1,"Jake Macauley Kharbani":1}},"mawlynrei":{"r":"rynjha","p":"793006","fe":{"Samwel Kharmyndai":3}},"mawpat":{"r":"neighrims","p":"793012","fe":{"Rheidolberg Rympei":6}},"mawpun":{"r":"pynthorbah","p":"793001","fe":{"Merrylyne Marbaniang":3}},"mawtawar":{"r":"mawlai","p":"793022","fe":{"Bankyrshan Kharbani":1,"Farkenstar Thabah":1}},"mission compound":{"r":"barabazar","p":"793001","fe":{"Wiselyson Nongrum":3}},"moti nagar":{"r":"nongthymmai","p":"793003","fe":{"Vincent Lamare":8}},"motinagar":{"r":"nongthymmai","p":"793014","fe":{"Vincent Lamare":3,"Bakynjai Tiewmon":1}},"motphran":{"r":"barabazar","p":"793002","fe":{"Wiselyson Nongrum":3}},"nazareth hospital":{"r":"laitumkhra","p":"793003","fe":{"Vincent Lamare":3}},"neepco":{"r":"pynthorbah","p":"793003","fe":{"Merrylyne Marbaniang":2}},"neepco office":{"r":"pynthorbah","p":"793011","fe":{"Merrylyne Marbaniang":2,"Jake Macauley Kharbani":2}},"neigrihms":{"r":"neighrims","p":"793018","fe":{"Rheidolberg Rympei":12}},"nongkrem":{"r":"laitkor","p":"793001","fe":{"Bakynjai Tiewmon":1,"Anderson Rani":1}},"nongkseh":{"r":"upper shillong","p":"793005","fe":{"Josis Thangkhiew":4}},"nongkynrih":{"r":"laitumkhra","p":"793001","fe":{"Vincent Lamare":1,"Merrylyne Marbaniang":1}},"nongmynsong":{"r":"neighrims","p":"793019","fe":{"Rheidolberg Rympei":17,"Bankyrshan Kharbani":1}},"nongrah":{"r":"rynjha","p":"793006","fe":{"Samwel Kharmyndai":9}},"nongrim":{"r":"laitumkhra","p":"793001","fe":{"Vincent Lamare":3,"Samwel Kharmyndai":2,"Jefricster Shylla":1}},"nongrim hills":{"r":"laitumkhra","p":"793003","fe":{"Vincent Lamare":31,"Jefricster Shylla":2}},"nongrimbah road":{"r":"laitumkhra","p":"793003","fe":{"Vincent Lamare":3}},"nongrimmaw":{"r":"laitumkhra","p":"793003","fe":{"Vincent Lamare":5,"Jefricster Shylla":1}},"nongrum":{"r":"rynjha","p":"793006","fe":{"Samwel Kharmyndai":2,"Barwinstar Sangma":1}},"nongshilliang":{"r":"laitumkhra","p":"793014","fe":{"Bakynjai Tiewmon":1,"Samwel Kharmyndai":1}},"nongthymmai":{"r":"nongthymmai","p":"793014","fe":{"Eric Sohtun":7,"Samwel Kharmyndai":4,"Bakynjai Tiewmon":3}},"north eastern hill university":{"r":"mawlai","p":"793022","fe":{"Farkenstar Thabah":8}},"oxford hill":{"r":"laban","p":"793004","fe":{"Barwinstar Sangma":3}},"paltan bazaar":{"r":"barabazar","p":"793002","fe":{"Wiselyson Nongrum":2}},"pohkseh":{"r":"rynjha","p":"793006","fe":{"Samwel Kharmyndai":9,"Merrylyne Marbaniang":1,"Bankyrshan Kharbani":1}},"police bazar":{"r":"police bazar","p":"793001","fe":{"Kyrshan Kurbah":16,"Jerry Mawthoh":5,"Jake Macauley Kharbani":1,"Banshanlang Lyngkhoi":1}},"police beat house":{"r":"laitumkhra","p":"793003","fe":{"Vincent Lamare":1,"Bakynjai Tiewmon":1}},"polo hills":{"r":"pynthorbah","p":"793001","fe":{"Merrylyne Marbaniang":4}},"pynthorbah":{"r":"pynthorbah","p":"793001","fe":{"Merrylyne Marbaniang":14,"Jake Macauley Kharbani":1,"Bakynjai Tiewmon":1}},"pynthorumkhrah":{"r":"neighrims","p":"793001","fe":{"Rheidolberg Rympei":1,"Merrylyne Marbaniang":1}},"qualapatty":{"r":"barabazar","p":"793002","fe":{"Kyrshan Kurbah":1,"Wiselyson Nongrum":1}},"quinton road":{"r":"police bazar","p":"793001","fe":{"Kyrshan Kurbah":4}},"r r colony":{"r":"rynjha","p":"793006","fe":{"Samwel Kharmyndai":1,"Bankyrshan Kharbani":1}},"riatsamthiah":{"r":"police bazar","p":"793002","fe":{"Kyrshan Kurbah":2}},"rilbong":{"r":"laban","p":"793004","fe":{"Barwinstar Sangma":2,"Jefricster Shylla":1}},"risa colony":{"r":"laitumkhra","p":"793003","fe":{"Vincent Lamare":4,"Jefricster Shylla":2}},"rynjah":{"r":"rynjha","p":"793006","fe":{"Samwel Kharmyndai":11,"Bankyrshan Kharbani":2}},"sawlad":{"r":"nongthymmai","p":"793001","fe":{"Eric Sohtun":2}},"shillong school":{"r":"nongthymmai","p":"793014","fe":{"Vincent Lamare":2,"Merrylyne Marbaniang":1}},"sngithiang":{"r":"upper shillong","p":"793002","fe":{"Kyrshan Kurbah":2,"Vincent Lamare":1}},"st john whitehall school":{"r":"nongthymmai","p":"793014","fe":{"Samwel Kharmyndai":2}},"st xavier school":{"r":"nongthymmai","p":"793014","fe":{"Bakynjai Tiewmon":2}},"synod complex":{"r":"barabazar","p":"793001","fe":{"Wiselyson Nongrum":3}},"thana road":{"r":"police bazar","p":"793001","fe":{"Jake Macauley Kharbani":1,"Kyrshan Kurbah":1}},"umpling":{"r":"rynjha","p":"793006","fe":{"Samwel Kharmyndai":19,"Rheidolberg Rympei":2}},"umsawli":{"r":"","p":"793018","fe":{"Rheidolberg Rympei":1,"Bankyrshan Kharbani":1}},"umshing mawkynroh":{"r":"mawlai","p":"793022","fe":{"Farkenstar Thabah":3}},"umsohsun":{"r":"police bazar","p":"793001","fe":{"Kyrshan Kurbah":2,"Jerry Mawthoh":1}},"upland road":{"r":"laitumkhra","p":"793003","fe":{"Vincent Lamare":3}},"upper mawprem":{"r":"upper shillong","p":"793002","fe":{"Kyrshan Kurbah":2,"Banshanlang Lyngkhoi":1}},"upper shillong":{"r":"upper shillong","p":"793001","fe":{"Josis Thangkhiew":9}},"wahthapbroo":{"r":"barabazar","p":"793002","fe":{"Wiselyson Nongrum":4}},"yalana hotel":{"r":"laitumkhra","p":"793003","fe":{"Vincent Lamare":2,"Prem Mahato":2}}},"pins":{"788160":{"r":"neighrims","ag":0,"reg":1,"fe":{"Rheidolberg Rympei":1}},"793001":{"r":"police bazar","ag":191,"reg":31,"fe":{"Merrylyne Marbaniang":81,"Kyrshan Kurbah":53,"Jerry Mawthoh":24,"Wiselyson Nongrum":15,"Josis Thangkhiew":9}},"793002":{"r":"barabazar","ag":89,"reg":2,"fe":{"Wiselyson Nongrum":48,"Kyrshan Kurbah":32,"Banshanlang Lyngkhoi":4,"Jake Macauley Kharbani":2,"Merrylyne Marbaniang":2}},"793003":{"r":"laitumkhra","ag":5,"reg":123,"fe":{"Vincent Lamare":104,"Jefricster Shylla":11,"Prem Mahato":8,"Merrylyne Marbaniang":4,"Bakynjai Tiewmon":1}},"793004":{"r":"laban","ag":2,"reg":52,"fe":{"Barwinstar Sangma":45,"Jefricster Shylla":6,"Josis Thangkhiew":1,"Bakynjai Tiewmon":1,"Kyrshan Kurbah":1}},"793005":{"r":"upper shillong","ag":0,"reg":10,"fe":{"Josis Thangkhiew":10}},"793006":{"r":"rynjha","ag":1,"reg":61,"fe":{"Samwel Kharmyndai":53,"Bankyrshan Kharbani":5,"Eric Sohtun":1,"Rheidolberg Rympei":1,"Merrylyne Marbaniang":1}},"793007":{"r":"laitkor","ag":1,"reg":18,"fe":{"Eric Sohtun":11,"Samwel Kharmyndai":3,"Anderson Rani":3,"Bakynjai Tiewmon":1,"Franky Nongbri":1}},"793008":{"r":"mawlai","ag":0,"reg":22,"fe":{"Farkenstar Thabah":20,"Bankyrshan Kharbani":1,"Bevankupar Synrem":1}},"793009":{"r":"upper shillong","ag":0,"reg":2,"fe":{"Josis Thangkhiew":2}},"793010":{"r":"laitkor","ag":1,"reg":7,"fe":{"Eric Sohtun":4,"Anderson Rani":3,"Bakynjai Tiewmon":1}},"793011":{"r":"pynthorbah","ag":8,"reg":8,"fe":{"Merrylyne Marbaniang":5,"Vincent Lamare":5,"Rheidolberg Rympei":2,"Jake Macauley Kharbani":2,"Wiselyson Nongrum":1}},"793012":{"r":"neighrims","ag":1,"reg":6,"fe":{"Rheidolberg Rympei":6,"Merrylyne Marbaniang":1}},"793014":{"r":"nongthymmai","ag":14,"reg":46,"fe":{"Eric Sohtun":15,"Samwel Kharmyndai":14,"Vincent Lamare":14,"Bakynjai Tiewmon":13,"Jefricster Shylla":2}},"793015":{"r":"nongthymmai","ag":2,"reg":1,"fe":{"Bakynjai Tiewmon":2,"Samwel Kharmyndai":1}},"793016":{"r":"mawlai","ag":11,"reg":32,"fe":{"Bevankupar Synrem":15,"kajal koch":14,"Jake Macauley Kharbani":10,"Bankyrshan Kharbani":3,"Bakynjai Tiewmon":1}},"793017":{"r":"mawlai","ag":2,"reg":26,"fe":{"Farkenstar Thabah":15,"Bevankupar Synrem":9,"Bankyrshan Kharbani":1,"Jake Macauley Kharbani":1,"kajal koch":1}},"793018":{"r":"neighrims","ag":2,"reg":26,"fe":{"Rheidolberg Rympei":23,"Bankyrshan Kharbani":3,"Banshanlang Lyngkhoi":2}},"793019":{"r":"pynthorbah","ag":2,"reg":17,"fe":{"Rheidolberg Rympei":16,"Merrylyne Marbaniang":2,"Bankyrshan Kharbani":1}},"793021":{"r":"laitkor","ag":8,"reg":29,"fe":{"Eric Sohtun":27,"Bakynjai Tiewmon":8,"Anderson Rani":1,"Franky Nongbri":1}},"793022":{"r":"mawlai","ag":0,"reg":23,"fe":{"Farkenstar Thabah":21,"Bankyrshan Kharbani":2}},"793103":{"r":"","ag":0,"reg":1,"fe":{"Rheidolberg Rympei":1}}},"uans":{"793015":{"r":"nongthymmai","fe":{"Bakynjai Tiewmon":2,"Samwel Kharmyndai":1}},"ml_estlls_shllng_108051marbaniang793-avlnf10":{"r":"laban","fe":{"Barwinstar Sangma":1,"Vincent Lamare":1,"Merrylyne Marbaniang":1}},"ml_estlls_shllng_140679neepcooffice7-avlnf10":{"r":"pynthorbah","fe":{"Merrylyne Marbaniang":2,"Jake Macauley Kharbani":2}},"ml_estlls_shllng_1568370499923shi":{"r":"laitumkhra","fe":{"Vincent Lamare":5,"Jefricster Shylla":1}},"ml_estlls_shllng_1568370503162shi":{"r":"upper shillong","fe":{"Kyrshan Kurbah":2,"Vincent Lamare":1}},"ml_estlls_shllng_1569507797shi_189736_auto":{"r":"nongthymmai","fe":{"Vincent Lamare":2,"Merrylyne Marbaniang":1}},"ml_estlls_shllng_1577432126609shi":{"r":"laitumkhra","fe":{"Vincent Lamare":3,"Samwel Kharmyndai":2,"Jefricster Shylla":1}},"ml_estlls_shllng_1648703072488shi":{"r":"mawlai","fe":{"Bevankupar Synrem":2,"Jake Macauley Kharbani":1}},"ml_estlls_shllng_307073airforcemuseu-avmsr55":{"r":"upper shillong","fe":{"Josis Thangkhiew":3}},"ml_estlls_shllng_453795motphran79300-avlnf10":{"r":"barabazar","fe":{"Wiselyson Nongrum":3}},"ml_estlls_shllng_622416motinagar793-avmsr75":{"r":"nongthymmai","fe":{"Vincent Lamare":3,"Bakynjai Tiewmon":1}},"ml_estlls_shllng_631836mawiongrim793-avlnf10":{"r":"mawlai","fe":{"kajal koch":14,"Jake Macauley Kharbani":9,"Bevankupar Synrem":8}},"ml_estlls_shllng_811317ferndaleapart-avlnf10":{"r":"police bazar","fe":{"Kyrshan Kurbah":5}},"ml_estlls_shllng_832276lachumier7930-avlnf10":{"r":"laban","fe":{"Merrylyne Marbaniang":3}},"ml_estlls_shllng_900572barabazar7930-avlnf10":{"r":"barabazar","fe":{"Wiselyson Nongrum":15,"Banshanlang Lyngkhoi":1}},"ml_estlls_shllng_971104nongrum793001-avlnf10":{"r":"rynjha","fe":{"Samwel Kharmyndai":2,"Barwinstar Sangma":1}},"ml_estlls_shllng_a09g05":{"r":"police bazar","fe":{"Kyrshan Kurbah":5,"Jerry Mawthoh":3,"Banshanlang Lyngkhoi":1}},"ml_estlls_shllng_a09g15":{"r":"police bazar","fe":{"Kyrshan Kurbah":4}},"ml_estlls_shllng_anujshi34":{"r":"nongthymmai","fe":{"Bankyrshan Kharbani":1,"Bakynjai Tiewmon":1,"Vincent Lamare":1}},"ml_estlls_shllng_anujshi37":{"r":"police bazar","fe":{"Kyrshan Kurbah":3}},"ml_estlls_shllng_anujshi50":{"r":"pynthorbah","fe":{"Merrylyne Marbaniang":6}},"ml_estlls_shllng_anujshi73":{"r":"rynjha","fe":{"Samwel Kharmyndai":3}},"ml_estlls_shllng_anushil1":{"r":"barabazar","fe":{"Wiselyson Nongrum":8,"Banshanlang Lyngkhoi":1}},"ml_estlls_shllng_anushil102":{"r":"pynthorbah","fe":{"Merrylyne Marbaniang":3}},"ml_estlls_shllng_anushil103":{"r":"laban","fe":{"Barwinstar Sangma":6}},"ml_estlls_shllng_anushil11":{"r":"laitkor","fe":{"Eric Sohtun":13,"Bakynjai Tiewmon":2,"Franky Nongbri":1}},"ml_estlls_shllng_anushil111":{"r":"barabazar","fe":{"Merrylyne Marbaniang":2,"Wiselyson Nongrum":1}},"ml_estlls_shllng_anushil12":{"r":"laban","fe":{"Merrylyne Marbaniang":4,"Jerry Mawthoh":1}},"ml_estlls_shllng_anushil121":{"r":"barabazar","fe":{"Wiselyson Nongrum":3}},"ml_estlls_shllng_anushil122":{"r":"laitumkhra","fe":{"Vincent Lamare":3}},"ml_estlls_shllng_anushil13":{"r":"police bazar","fe":{"Wiselyson Nongrum":5,"Jerry Mawthoh":1}},"ml_estlls_shllng_anushil132":{"r":"laitkor","fe":{"Anderson Rani":2,"Eric Sohtun":2}},"ml_estlls_shllng_anushil133":{"r":"laitumkhra","fe":{"Vincent Lamare":3}},"ml_estlls_shllng_anushil135":{"r":"laitumkhra","fe":{"Vincent Lamare":2,"Prem Mahato":2}},"ml_estlls_shllng_anushil136":{"r":"police bazar","fe":{"Kyrshan Kurbah":16,"Jerry Mawthoh":5,"Jake Macauley Kharbani":1}},"ml_estlls_shllng_anushil14":{"r":"mawlai","fe":{"Farkenstar Thabah":41,"Bevankupar Synrem":4,"Bankyrshan Kharbani":3}},"ml_estlls_shllng_anushil140":{"r":"laitkor","fe":{"Eric Sohtun":7,"Bakynjai Tiewmon":4}},"ml_estlls_shllng_anushil143":{"r":"laban","fe":{"Barwinstar Sangma":3}},"ml_estlls_shllng_anushil146":{"r":"laban","fe":{"Merrylyne Marbaniang":8,"Jerry Mawthoh":2,"Jake Macauley Kharbani":1}},"ml_estlls_shllng_anushil16":{"r":"neighrims","fe":{"Rheidolberg Rympei":17,"Bankyrshan Kharbani":1}},"ml_estlls_shllng_anushil163":{"r":"barabazar","fe":{"Wiselyson Nongrum":4}},"ml_estlls_shllng_anushil18":{"r":"nongthymmai","fe":{"Eric Sohtun":7,"Samwel Kharmyndai":4,"Bakynjai Tiewmon":3}},"ml_estlls_shllng_anushil19":{"r":"rynjha","fe":{"Samwel Kharmyndai":9,"Merrylyne Marbaniang":1,"Bankyrshan Kharbani":1}},"ml_estlls_shllng_anushil190":{"r":"neighrims","fe":{"Rheidolberg Rympei":12}},"ml_estlls_shllng_anushil197":{"r":"barabazar","fe":{"Wiselyson Nongrum":3}},"ml_estlls_shllng_anushil2":{"r":"nongthymmai","fe":{"Eric Sohtun":3,"Anderson Rani":2,"Bakynjai Tiewmon":1}},"ml_estlls_shllng_anushil204":{"r":"pynthorbah","fe":{"Merrylyne Marbaniang":3}},"ml_estlls_shllng_anushil218":{"r":"upper shillong","fe":{"Kyrshan Kurbah":3,"Banshanlang Lyngkhoi":1}},"ml_estlls_shllng_anushil22":{"r":"rynjha","fe":{"Samwel Kharmyndai":10,"Bankyrshan Kharbani":2}},"ml_estlls_shllng_anushil237":{"r":"nongthymmai","fe":{"Bakynjai Tiewmon":2,"Eric Sohtun":2}},"ml_estlls_shllng_anushil26":{"r":"rynjha","fe":{"Samwel Kharmyndai":18,"Rheidolberg Rympei":2}},"ml_estlls_shllng_anushil27":{"r":"mawlai","fe":{"Farkenstar Thabah":3}},"ml_estlls_shllng_anushil28":{"r":"laban","fe":{"Merrylyne Marbaniang":7,"Vincent Lamare":1}},"ml_estlls_shllng_anushil29":{"r":"laban","fe":{"Barwinstar Sangma":3,"Kyrshan Kurbah":1}},"ml_estlls_shllng_anushil30":{"r":"nongthymmai","fe":{"Vincent Lamare":3,"Bakynjai Tiewmon":2,"Eric Sohtun":2}},"ml_estlls_shllng_anushil31":{"r":"laban","fe":{"Barwinstar Sangma":3,"Jefricster Shylla":2}},"ml_estlls_shllng_anushil33":{"r":"pynthorbah","fe":{"Merrylyne Marbaniang":6,"Rheidolberg Rympei":3}},"ml_estlls_shllng_anushil34":{"r":"laban","fe":{"Barwinstar Sangma":4,"Jefricster Shylla":1}},"ml_estlls_shllng_anushil37":{"r":"police bazar","fe":{"Kyrshan Kurbah":2,"Jerry Mawthoh":1}},"ml_estlls_shllng_anushil38":{"r":"upper shillong","fe":{"Kyrshan Kurbah":2,"Banshanlang Lyngkhoi":1}},"ml_estlls_shllng_anushil4":{"r":"pynthorbah","fe":{"Merrylyne Marbaniang":3}},"ml_estlls_shllng_anushil40":{"r":"police bazar","fe":{"Jerry Mawthoh":3,"Kyrshan Kurbah":2}},"ml_estlls_shllng_anushil46":{"r":"laitumkhra","fe":{"Vincent Lamare":30,"Jefricster Shylla":2}},"ml_estlls_shllng_anushil49":{"r":"laitumkhra","fe":{"Vincent Lamare":4,"Jefricster Shylla":2}},"ml_estlls_shllng_anushil5":{"r":"upper shillong","fe":{"Kyrshan Kurbah":9}},"ml_estlls_shllng_anushil54":{"r":"mawlai","fe":{"Farkenstar Thabah":8}},"ml_estlls_shllng_anushil55":{"r":"pynthorbah","fe":{"Merrylyne Marbaniang":14,"Jake Macauley Kharbani":1,"Bakynjai Tiewmon":1}},"ml_estlls_shllng_anushil57":{"r":"laitkor","fe":{"Eric Sohtun":9,"Bakynjai Tiewmon":2,"Anderson Rani":1}},"ml_estlls_shllng_anushil60":{"r":"neighrims","fe":{"Rheidolberg Rympei":3,"Bankyrshan Kharbani":2,"Banshanlang Lyngkhoi":1}},"ml_estlls_shllng_anushil61":{"r":"laban","fe":{"Merrylyne Marbaniang":2,"Jake Macauley Kharbani":1}},"ml_estlls_shllng_anushil66":{"r":"upper shillong","fe":{"Kyrshan Kurbah":3}},"ml_estlls_shllng_anushil69":{"r":"rynjha","fe":{"Samwel Kharmyndai":5,"Bankyrshan Kharbani":1}},"ml_estlls_shllng_anushil7":{"r":"laban","fe":{"Barwinstar Sangma":11,"Jefricster Shylla":2,"Bakynjai Tiewmon":1}},"ml_estlls_shllng_anushil73":{"r":"laitumkhra","fe":{"Vincent Lamare":6}},"ml_estlls_shllng_anushil77":{"r":"laban","fe":{"Barwinstar Sangma":2,"Jefricster Shylla":1}},"ml_estlls_shllng_anushil78":{"r":"barabazar","fe":{"Banshanlang Lyngkhoi":2,"Wiselyson Nongrum":2}},"ml_estlls_shllng_anushil83":{"r":"pynthorbah","fe":{"Merrylyne Marbaniang":5,"Vincent Lamare":2}},"ml_estlls_shllng_anushil84":{"r":"neighrims","fe":{"Rheidolberg Rympei":6}},"ml_estlls_shllng_anushil85":{"r":"barabazar","fe":{"Jerry Mawthoh":1,"Wiselyson Nongrum":1,"Jake Macauley Kharbani":1}},"ml_estlls_shllng_anushil87":{"r":"upper shillong","fe":{"Josis Thangkhiew":4}},"ml_estlls_shllng_anushil88":{"r":"laban","fe":{"Barwinstar Sangma":7,"Jefricster Shylla":2}},"ml_estlls_shllng_anushil9":{"r":"laitumkhra","fe":{"Vincent Lamare":26,"Jefricster Shylla":5,"Prem Mahato":4}},"ml_estlls_shllng_anushil90":{"r":"upper shillong","fe":{"Josis Thangkhiew":9}},"ml_estlls_shllng_anushil99":{"r":"nongthymmai","fe":{"Vincent Lamare":8}},"ml_estlls_shllng_sshillong1":{"r":"police bazar","fe":{"Wiselyson Nongrum":9,"Jerry Mawthoh":3,"Kyrshan Kurbah":1}},"ml_estlls_shllng_sshillong12":{"r":"rynjha","fe":{"Samwel Kharmyndai":9}},"ml_estlls_shllng_sshillong18":{"r":"laitkor","fe":{"Eric Sohtun":4,"Anderson Rani":1}},"ml_estlls_shllng_sshillong25":{"r":"mawlai","fe":{"Bevankupar Synrem":6,"Bankyrshan Kharbani":1,"Bakynjai Tiewmon":1}},"others":{"r":"rynjha","fe":{"Samwel Kharmyndai":2,"Merrylyne Marbaniang":1,"Bevankupar Synrem":1}}}};
+
+    /* =========================================================================
+       2. STATE
+       ========================================================================= */
+    const state = {
+      files: [],
+      allRows: [],       // all uploaded Shillong rows (for live dispatch learning)
+      rows: [],          // deduplicated latest row per MWN (for queue & lookup)
+      mwnMap: new Map(),
+      live: emptyLive(),
+
+      // Queue filters
+      qRem: "pend_post",
+      qMode: "all",
+      qPin: "all",
+      qPdt: "all",
+      qRoute: "",
+      qFilter: "",
+      qFiltered: [],
+      qPage: 1,
+      qExpandedMwn: null,
+
+      // Bulk
+      bulkMode: "all",
+      bulkRes: [],
+
+      // Tab 3
+      t3Active: false,
+      t3UseBaseline: false,
+      t3Sub: "routes",
+      t3Mode: "all",
+      t3OutsideOnly: false,
+      t3Filter: "",
+      t3ExpRoutes: new Set(),
+
+      // Finder
+      fMode: "all",
+      fPdt: "all"
+    };
+
+    function emptyLive() {
+      return { fe: {}, routes: {}, locs: {}, pins: {}, uans: {} };
+    }
+
+    /* =========================================================================
+       3. UTILS
+       ========================================================================= */
+    const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const norm = (s) => (s || "").toString().trim().toLowerCase().replace(/\s+/g, " ");
+    const cleanMwn = (s) => (s || "").toString().trim().replace(/^[`'"\s]+|[`'"\s]+$/g, "");
+    const inc = (o, k, v = 1) => { o[k] = (o[k] || 0) + v; };
+    const is0102 = (p) => p === "793001" || p === "793002";
+
+    const JUNK_ROUTES = new Set(["22", "42", "58", "_m243", "_m297", "m-88", "route-3", "null", "none", "na", "unmapped"]);
+    function isJunkRoute(r) {
+      const s = norm(r);
+      return !s || JUNK_ROUTES.has(s) || /^\d+$/.test(s) || /^_m\d+/i.test(s);
+    }
+
+    function uanPrefix(uan) {
+      if (!uan) return "";
+      const p = String(uan).split("|")[0].trim().toLowerCase();
+      return (!p || p === "empty_rec_id_shillong" || p === "null" || p === "none") ? "" : p;
+    }
+
+    function getFeMode(md, empId, name) {
+      const m = norm(md);
+      if (m === "agent" || m.includes("bp")) return "agent";
+      if (m === "regular") return "regular";
+      if (String(empId || "").toUpperCase().startsWith("BP")) return "agent";
+      if (name && BASELINE.fe[name]) return BASELINE.fe[name].md;
+      return "regular";
+    }
+
+    function getFeInfo(name) {
+      const l = state.live.fe[name];
+      const b = BASELINE.fe[name];
+      if (l && b) return { id: l.id || b.id, md: l.md || b.md, vt: l.vt || b.vt, vn: l.vn || b.vn };
+      return l || b || { id: "", md: "regular", vt: "", vn: "" };
+    }
+
+    function modeBadge(md) {
+      return md === "agent" ? '<span class="badge b-bp">BP</span>' : '<span class="badge b-reg">REG</span>';
+    }
+
+    function remCat(rem) {
+      const r = norm(rem);
+      if (r === "dispatched") return "dispatched";
+      if (r === "pending" || r.includes("pending dispatch")) return "pending";
+      if (r.includes("post cutoff")) return "postcut";
+      if (r.includes("client") || r.includes("consignee")) return "client";
+      if (r.includes("future")) return "future";
+      return "other";
+    }
+
+    function remBadge(rem) {
+      const c = remCat(rem);
+      const cls = c === "pending" ? "b-rose" : c === "postcut" ? "b-violet" : c === "client" ? "b-amber" : c === "dispatched" ? "b-emerald" : "b-slate";
+      const label = c === "postcut" ? "Post Cutoff" : (rem || "—");
+      return `<span class="badge ${cls}">${esc(label)}</span>`;
+    }
+
+    let toastTimer;
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 2200);
+    }
+
+    function copyText(txt) {
+      const ta = document.createElement("textarea");
+      ta.value = txt;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); toast("Copied " + txt); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function exportCsv(name, headers, rows) {
+      const f = (v) => { const s = v == null ? "" : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      const csv = [headers.map(f).join(","), ...rows.map((r) => r.map(f).join(","))].join("\r\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    /* =========================================================================
+       4. 2MB CHUNKED STREAMING RFC-4180 CSV PARSER
+       ========================================================================= */
+    const COLS = [
+      "mwn", "cn", "pdt", "ss", "main_remarks", "nsl_remarks", "locality",
+      "to_pin", "pt", "wt_in_kg", "box_count", "nm", "uan_uai",
+      "flare_info_display_name", "route_bp_name", "dn", "fu_emp_id",
+      "fu_name", "md", "vt", "vn", "date_ntd"
+    ];
+
+    function parseLine(line) {
+      const out = [];
+      let cur = "", q = false;
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (q) {
+          if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+          else cur += c;
+        } else {
+          if (c === '"') q = true;
+          else if (c === ",") { out.push(cur); cur = ""; }
+          else cur += c;
+        }
+      }
+      out.push(cur);
+      return out;
+    }
+
+    const readSlice = (blob) => new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = (e) => res(e.target.result);
+      fr.onerror = rej;
+      fr.readAsArrayBuffer(blob);
+    });
+
+    async function ingestFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f.name.toLowerCase().endsWith(".csv") || f.type.includes("csv") || !f.type);
+      if (!files.length) return;
+
+      const center = norm(document.getElementById("centerInput").value) || "shillong";
+      const bar = document.getElementById("topProgressFill");
+      const pTxt = document.getElementById("parseInline");
+      pTxt.classList.remove("hidden");
+      const CHUNK = 2 * 1024 * 1024;
+
+      try {
+        for (const file of files) {
+          const dec = new TextDecoder("utf-8");
+          let off = 0, rem = "", hdr = false, idx = {};
+          const totMB = (file.size / 1048576).toFixed(1);
+
+          while (off < file.size) {
+            const end = Math.min(off + CHUNK, file.size);
+            const buf = await readSlice(file.slice(off, end));
+            const txt = rem + dec.decode(buf, { stream: end < file.size });
+            let start = 0, q = false;
+
+            for (let i = 0; i < txt.length; i++) {
+              const c = txt[i];
+              if (c === '"') q = !q;
+              else if ((c === "\n" || c === "\r") && !q) {
+                const line = txt.slice(start, i);
+                if (c === "\r" && txt[i + 1] === "\n") i++;
+                start = i + 1;
+                if (!line) continue;
+
+                if (!hdr) {
+                  parseLine(line.replace(/^\uFEFF/, "")).forEach((h, k) => {
+                    const key = h.trim().toLowerCase();
+                    if (COLS.includes(key)) idx[key] = k;
+                  });
+                  hdr = true;
+                } else {
+                  const arr = parseLine(line);
+                  const cn = (idx.cn !== undefined ? arr[idx.cn] : "") || "";
+                  if (cn.toLowerCase().includes(center)) state.allRows.push(toRow(arr, idx));
+                }
+              }
+            }
+            rem = txt.slice(start);
+            off = end;
+            bar.style.width = ((off / file.size) * 100).toFixed(1) + "%";
+            pTxt.textContent = `${(off / 1048576).toFixed(0)}/${totMB} MB • ${state.allRows.length}`;
+            await new Promise((r) => setTimeout(r, 0));
+          }
+
+          if (rem.trim() && hdr) {
+            const arr = parseLine(rem);
+            const cn = (idx.cn !== undefined ? arr[idx.cn] : "") || "";
+            if (cn.toLowerCase().includes(center)) state.allRows.push(toRow(arr, idx));
+          }
+          state.files.push(file.name);
+        }
+
+        rebuildEngine();
+        bar.style.width = "0%";
+        pTxt.classList.add("hidden");
+
+        document.getElementById("btnUpload").textContent = "+ Add CSV";
+        document.getElementById("btnClear").classList.remove("hidden");
+        const pill = document.getElementById("loadedPill");
+        pill.textContent = `${state.files.length} file • ${state.rows.length}`;
+        pill.classList.remove("hidden");
+
+        document.getElementById("qEmpty").classList.add("hidden");
+        document.getElementById("qContent").classList.remove("hidden");
+
+        state.t3Active = true;
+        state.t3UseBaseline = false;
+        document.getElementById("t3Empty").classList.add("hidden");
+        document.getElementById("t3Content").classList.remove("hidden");
+        renderTab3();
+        renderFinder();
+      } catch (err) {
+        bar.style.width = "0%";
+        pTxt.classList.add("hidden");
+        toast("Parse error");
+      }
+    }
+
+    function toRow(arr, idx) {
+      const r = {};
+      for (const k of COLS) r[k] = idx[k] !== undefined && arr[idx[k]] !== undefined ? arr[idx[k]].trim() : "";
+      r.mwn = cleanMwn(r.mwn);
+      r.wt = parseFloat(r.wt_in_kg) || 0;
+      r.boxes = parseInt(r.box_count, 10) || 1;
+      return r;
+    }
+
+    function clearData() {
+      state.files = []; state.allRows = []; state.rows = [];
+      state.mwnMap.clear(); state.live = emptyLive();
+      document.getElementById("btnUpload").textContent = "Upload CSV";
+      document.getElementById("btnClear").classList.add("hidden");
+      document.getElementById("loadedPill").classList.add("hidden");
+      document.getElementById("mwnPopover").classList.add("hidden");
+      document.getElementById("qEmpty").classList.remove("hidden");
+      document.getElementById("qContent").classList.add("hidden");
+      state.t3Active = false;
+      document.getElementById("t3Empty").classList.remove("hidden");
+      document.getElementById("t3Content").classList.add("hidden");
+      renderFinder();
+      toast("Cleared");
+    }
+
+    /* =========================================================================
+       5. HYBRID FE & ROUTE SUGGESTION ENGINE (Live 3x + Baseline 1x)
+       ========================================================================= */
+    function buildLiveKB() {
+      const kb = emptyLive();
+      for (const r of state.allRows) {
+        const fe = r.dn;
+        if (!fe) continue;
+        const md = getFeMode(r.md, r.fu_emp_id, fe);
+        if (!kb.fe[fe]) kb.fe[fe] = { id: r.fu_emp_id, md, vt: norm(r.vt), vn: r.vn };
+        else {
+          if (!kb.fe[fe].id && r.fu_emp_id) kb.fe[fe].id = r.fu_emp_id;
+          if (!kb.fe[fe].vt && r.vt) kb.fe[fe].vt = norm(r.vt);
+          if (!kb.fe[fe].vn && r.vn) kb.fe[fe].vn = r.vn;
+        }
+        const rt = isJunkRoute(r.flare_info_display_name) ? "" : norm(r.flare_info_display_name);
+        const loc = norm(r.locality);
+        const pin = r.to_pin;
+        const uan = uanPrefix(r.uan_uai);
+        const pdt = r.pdt || "B2C";
+
+        if (rt) {
+          if (!kb.routes[rt]) kb.routes[rt] = { all: {}, pdt: {} };
+          inc(kb.routes[rt].all, fe);
+          if (!kb.routes[rt].pdt[pdt]) kb.routes[rt].pdt[pdt] = {};
+          inc(kb.routes[rt].pdt[pdt], fe);
+        }
+        if (loc) {
+          if (!kb.locs[loc]) kb.locs[loc] = { r: rt, fe: {} };
+          if (!kb.locs[loc].r && rt) kb.locs[loc].r = rt;
+          inc(kb.locs[loc].fe, fe);
+        }
+        if (pin) {
+          if (!kb.pins[pin]) kb.pins[pin] = { r: rt, fe: {} };
+          if (!kb.pins[pin].r && rt) kb.pins[pin].r = rt;
+          inc(kb.pins[pin].fe, fe);
+        }
+        if (uan) {
+          if (!kb.uans[uan]) kb.uans[uan] = { r: rt, fe: {} };
+          if (!kb.uans[uan].r && rt) kb.uans[uan].r = rt;
+          inc(kb.uans[uan].fe, fe);
+        }
+      }
+      state.live = kb;
+    }
+
+    function suggest(p) {
+      const live = state.live;
+      let rt = isJunkRoute(p.route) ? "" : norm(p.route);
+      const loc = norm(p.locality);
+      const pin = (p.pin || "").trim();
+      const uan = uanPrefix(p.uan);
+      const pdt = p.pdt || "B2C";
+
+      // Infer Route if missing/junk: UAN -> Locality -> Pin
+      if (!rt && uan) rt = (live.uans[uan] && live.uans[uan].r) || (BASELINE.uans[uan] && BASELINE.uans[uan].r) || "";
+      if (!rt && loc) rt = (live.locs[loc] && live.locs[loc].r) || (BASELINE.locs[loc] && BASELINE.locs[loc].r) || "";
+      if (!rt && pin) rt = (live.pins[pin] && live.pins[pin].r) || (BASELINE.pins[pin] && BASELINE.pins[pin].r) || "";
+
+      const scores = {};
+      let basis = "Fallback";
+      const setBasis = (b) => { if (basis === "Fallback") basis = b; };
+
+      const add = (map, w, b) => {
+        if (!map) return;
+        const ents = Object.entries(map);
+        const tot = ents.reduce((s, [, v]) => s + v, 0);
+        if (!tot) return;
+        setBasis(b);
+        for (const [fe, c] of ents) scores[fe] = (scores[fe] || 0) + (c / tot) * w;
+      };
+
+      // Hierarchy: 1) UAN, 2) Locality, 3) Route+PDT, 4) Route, 5) Pin (Live = 3x, Baseline = 1x)
+      if (uan) {
+        if (live.uans[uan]) add(live.uans[uan].fe, 30, "UAN");
+        if (BASELINE.uans[uan]) add(BASELINE.uans[uan].fe, 10, "UAN");
+      }
+      if (loc) {
+        if (live.locs[loc]) add(live.locs[loc].fe, 21, "Locality");
+        if (BASELINE.locs[loc]) add(BASELINE.locs[loc].fe, 7, "Locality");
+      }
+      if (rt) {
+        if (live.routes[rt] && live.routes[rt].pdt[pdt]) add(live.routes[rt].pdt[pdt], 15, "Route+PDT");
+        if (BASELINE.routes[rt] && BASELINE.routes[rt].pdt[pdt]) add(BASELINE.routes[rt].pdt[pdt], 5, "Route+PDT");
+        if (live.routes[rt]) add(live.routes[rt].all, 9, "Route");
+        if (BASELINE.routes[rt]) add(BASELINE.routes[rt].all, 3, "Route");
+      }
+      if (pin) {
+        if (live.pins[pin]) add(live.pins[pin].fe, 6, "Pin");
+        if (BASELINE.pins[pin]) add(BASELINE.pins[pin].fe, 2, "Pin");
+      }
+
+      const ranked = Object.entries(scores)
+        .sort((a, b) => b[1] - a[1])
+        .map(([name]) => ({ name, info: getFeInfo(name) }));
+
+      const primary = ranked[0] || null;
+      const alts = ranked.slice(1, 3);
+      const outside0102 = Boolean(primary && primary.info.md === "agent" && pin && !is0102(pin));
+
+      return { route: rt || "unmapped", primary, alts, basis, outside0102 };
+    }
+
+    function rebuildEngine() {
+      buildLiveKB();
+      // Keep latest row per MWN
+      const dedup = new Map();
+      for (const r of state.allRows) {
+        if (r.mwn) dedup.set(r.mwn.toLowerCase(), r);
+      }
+
+      state.mwnMap.clear();
+      state.rows = [];
+      const routesSet = new Set();
+
+      for (const r of dedup.values()) {
+        const s = suggest({ route: r.flare_info_display_name, locality: r.locality, pin: r.to_pin, uan: r.uan_uai, pdt: r.pdt });
+        const mode = r.dn ? getFeMode(r.md, r.fu_emp_id, r.dn) : (s.primary ? s.primary.info.md : "regular");
+        const row = { ...r, ...s, mode, remCat: remCat(r.main_remarks) };
+        state.rows.push(row);
+        state.mwnMap.set(r.mwn.toLowerCase(), row);
+        routesSet.add(s.route);
+      }
+
+      // Populate Route dropdown
+      const sel = document.getElementById("qRouteSelect");
+      sel.innerHTML = '<option value="">All Routes</option>' + [...routesSet].sort().map((rt) => `<option value="${esc(rt)}">${esc(rt.toUpperCase())}</option>`).join("");
+
+      updateQueueKpis();
+      renderQueue();
+    }
+
+    /* =========================================================================
+       6. HEADER INSTANT MWN SEARCH
+       ========================================================================= */
+    function renderHeaderMwn(raw) {
+      const pop = document.getElementById("mwnPopover");
+      const q = cleanMwn(raw).toLowerCase();
+      if (!q) { pop.classList.add("hidden"); return; }
+
+      const hit = state.mwnMap.get(q) || state.rows.find((r) => r.mwn.toLowerCase().includes(q));
+      pop.classList.remove("hidden");
+
+      if (!hit) {
+        pop.innerHTML = `<div class="mwn-result-card" style="flex-direction:row; justify-content:space-between; align-items:center;">
+          <span class="badge b-rose">Not Found</span>
+          <button class="btn btn-sm" type="button" onclick="dismissMwn()">✕</button>
+        </div>`;
+        return;
+      }
+
+      const p = hit.primary;
+      const pi = p ? p.info : {};
+      const alts = hit.alts.map((a) => `${esc(a.name)} ${modeBadge(a.info.md)}`).join(" &nbsp;•&nbsp; ") || "—";
+
+      pop.innerHTML = `
+        <div class="mwn-result-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button class="mwn-copy" style="font-size:15px;" type="button" onclick="copyText('${esc(hit.mwn)}')">${esc(hit.mwn)}</button>
+              ${remBadge(hit.main_remarks)}
+              <span class="badge b-indigo">${esc(hit.basis)}</span>
+              ${hit.outside0102 ? '<span class="badge b-amber">!</span>' : ""}
+            </div>
+            <button class="btn btn-sm" type="button" onclick="dismissMwn()">✕</button>
+          </div>
+
+          <div class="detail-grid">
+            <div class="detail-kv"><span>Route</span><strong class="cap">${esc(hit.route)}</strong></div>
+            <div class="detail-kv"><span>Primary FE</span><strong>${esc(p ? p.name : "—")}</strong> ${p ? modeBadge(pi.md) : ""} <span class="mono">${esc(pi.id || "")} ${esc(pi.vn || "")}</span></div>
+            <div class="detail-kv"><span>Alternates</span><strong>${alts}</strong></div>
+            <div class="detail-kv"><span>Locality</span><strong class="cap">${esc(hit.locality || "—")}</strong></div>
+            <div class="detail-kv"><span>Pin</span><strong class="mono">${esc(hit.to_pin || "—")}</strong></div>
+            <div class="detail-kv"><span>PDT</span><strong>${esc(hit.pdt || "—")}</strong></div>
+            <div class="detail-kv"><span>Wt</span><strong class="mono">${hit.wt.toFixed(1)} kg</strong></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function dismissMwn() {
+      document.getElementById("mwnPopover").classList.add("hidden");
+    }
+
+    /* =========================================================================
+       7. TAB 1: QUEUE
+       ========================================================================= */
+    function updateQueueKpis() {
+      let pend = 0, post = 0, cli = 0, disp = 0, bp = 0, reg = 0;
+      for (const r of state.rows) {
+        if (r.remCat === "pending") pend++;
+        else if (r.remCat === "postcut") post++;
+        else if (r.remCat === "client") cli++;
+        else if (r.remCat === "dispatched") disp++;
+        if (r.mode === "agent") bp++; else reg++;
+      }
+      document.getElementById("kTotal").textContent = state.rows.length;
+      document.getElementById("kPending").textContent = pend;
+      document.getElementById("kPostCut").textContent = post;
+      document.getElementById("kClient").textContent = cli;
+      document.getElementById("kDisp").textContent = disp;
+      document.getElementById("kBp").textContent = bp;
+      document.getElementById("kReg").textContent = reg;
+    }
+
+    function renderQueue() {
+      const q = norm(state.qFilter);
+      state.qFiltered = state.rows.filter((r) => {
+        if (state.qRem === "pend_post" && r.remCat !== "pending" && r.remCat !== "postcut") return false;
+        if (state.qRem !== "all" && state.qRem !== "pend_post" && r.remCat !== state.qRem) return false;
+        if (state.qMode !== "all" && r.mode !== state.qMode) return false;
+        if (state.qPin === "0102" && !is0102(r.to_pin)) return false;
+        if (state.qPin === "other" && is0102(r.to_pin)) return false;
+        if (state.qPdt !== "all" && r.pdt !== state.qPdt) return false;
+        if (state.qRoute && r.route !== state.qRoute) return false;
+        if (q) {
+          const hay = `${r.mwn} ${r.route} ${r.locality} ${r.to_pin} ${r.primary ? r.primary.name : ""} ${r.nm}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const tot = state.qFiltered.length;
+      const pages = Math.max(1, Math.ceil(tot / 100));
+      if (state.qPage > pages) state.qPage = pages;
+      const start = (state.qPage - 1) * 100;
+      const slice = state.qFiltered.slice(start, start + 100);
+
+      const tb = document.getElementById("qTbody");
+      if (!slice.length) {
+        tb.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-3);">—</td></tr>';
+      } else {
+        let html = "";
+        for (const r of slice) {
+          const p = r.primary;
+          const pi = p ? p.info : {};
+          const alts = r.alts.map((a) => `${esc(a.name)} ${modeBadge(a.info.md)}`).join("<br>") || "—";
+          html += `
+            <tr class="data-row" onclick="toggleRowDetail('${esc(r.mwn)}')">
+              <td><button class="mwn-copy" type="button" onclick="event.stopPropagation(); copyText('${esc(r.mwn)}')">${esc(r.mwn)}</button></td>
+              <td><div class="cap" style="font-weight:600;">${esc(r.route)}</div><div class="sub-txt cap">${esc(r.locality || "—")}</div></td>
+              <td class="mono">${esc(r.to_pin || "—")}</td>
+              <td><span class="badge b-slate">${esc(r.pdt || "—")}</span></td>
+              <td>${remBadge(r.main_remarks)}</td>
+              <td>
+                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                  <strong>${esc(p ? p.name : "—")}</strong>
+                  ${p ? modeBadge(pi.md) : ""}
+                  ${r.outside0102 ? '<span class="badge b-amber">!</span>' : ""}
+                </div>
+                <div class="sub-txt mono">${esc(pi.vn || "")}</div>
+              </td>
+              <td style="font-size:12px;">${alts}</td>
+            </tr>
+          `;
+          if (state.qExpandedMwn === r.mwn) {
+            html += `
+              <tr class="detail-row">
+                <td colspan="7">
+                  <div class="detail-grid">
+                    <div class="detail-kv"><span>Consignee</span><strong>${esc(r.nm || "—")}</strong></div>
+                    <div class="detail-kv"><span>Wt</span><strong class="mono">${r.wt.toFixed(1)} kg</strong></div>
+                    <div class="detail-kv"><span>Boxes</span><strong class="mono">${r.boxes}</strong></div>
+                    <div class="detail-kv"><span>NSL</span><strong>${esc(r.nsl_remarks || "—")}</strong></div>
+                    <div class="detail-kv"><span>Vehicle</span><strong>${esc(pi.vt || "—")} ${esc(pi.vn || "")}</strong></div>
+                    <div class="detail-kv"><span>Basis</span><span class="badge b-indigo">${esc(r.basis)}</span></div>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }
+        }
+        tb.innerHTML = html;
+      }
+
+      document.getElementById("qPagerInfo").textContent = tot ? `${start + 1}–${Math.min(start + 100, tot)} / ${tot}` : "0";
+      document.getElementById("qPageNum").textContent = `${state.qPage}/${pages}`;
+      document.getElementById("qPrev").disabled = state.qPage <= 1;
+      document.getElementById("qNext").disabled = state.qPage >= pages;
+    }
+
+    function toggleRowDetail(mwn) {
+      state.qExpandedMwn = state.qExpandedMwn === mwn ? null : mwn;
+      renderQueue();
+    }
+
+    /* =========================================================================
+       8. TAB 2: BULK MWN
+       ========================================================================= */
+    function runBulk() {
+      const tokens = [...new Set(document.getElementById("bulkInput").value.split(/[\s,;]+/).map(cleanMwn).filter(Boolean))];
+      state.bulkRes = tokens.map((m) => {
+        const hit = state.mwnMap.get(m.toLowerCase());
+        return hit ? { found: true, ...hit } : { found: false, mwn: m, mode: "none" };
+      });
+      renderBulk();
+    }
+
+    function renderBulk() {
+      const list = state.bulkMode === "all" ? state.bulkRes : state.bulkRes.filter((r) => !r.found || r.mode === state.bulkMode);
+      const tb = document.getElementById("bulkTbody");
+      if (!list.length) {
+        tb.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-3);">—</td></tr>';
+        return;
+      }
+      tb.innerHTML = list.map((r) => {
+        if (!r.found) return `<tr><td class="mono">${esc(r.mwn)}</td><td><span class="badge b-rose">Not Found</span></td><td colspan="5">—</td></tr>`;
+        const p = r.primary;
+        return `
+          <tr>
+            <td class="mono" style="font-weight:600;">${esc(r.mwn)}</td>
+            <td>${remBadge(r.main_remarks)}</td>
+            <td><span class="cap" style="font-weight:600;">${esc(r.route)}</span> <span class="sub-txt cap">${esc(r.locality || "")}</span></td>
+            <td class="mono">${esc(r.to_pin || "—")}</td>
+            <td><span class="badge b-slate">${esc(r.pdt || "—")}</span></td>
+            <td><strong>${esc(p ? p.name : "—")}</strong> ${p ? modeBadge(p.info.md) : ""} ${r.outside0102 ? '<span class="badge b-amber">!</span>' : ""}</td>
+            <td style="font-size:12px;">${r.alts.map((a) => esc(a.name)).join(", ") || "—"}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    /* =========================================================================
+       9. TAB 3: FE & ROUTES (LOCATIONS & PINCODES)
+       ========================================================================= */
+    function getT3Dataset() {
+      const routes = {}, fes = {}, pins = {};
+      if (state.t3UseBaseline || !state.rows.length) {
+        for (const [fn, f] of Object.entries(BASELINE.fe)) {
+          fes[fn] = { name: fn, id: f.id, md: f.md, vt: f.vt, vn: f.vn, tot: f.tot, pdt: f.pdt, routes: f.routes, pins: f.pins, locs: f.locs };
+        }
+        for (const [rn, r] of Object.entries(BASELINE.routes)) {
+          routes[rn] = { name: rn, tot: r.ag + r.reg, disp: r.ag + r.reg, pend: 0, ag: r.ag, reg: r.reg, fes: r.all, pins: r.pins, locs: r.locs };
+        }
+        for (const [pn, p] of Object.entries(BASELINE.pins)) {
+          const locs = {};
+          for (const [ln, l] of Object.entries(BASELINE.locs)) if (l.p === pn) inc(locs, ln);
+          pins[pn] = { pin: pn, r: p.r, ag: p.ag, reg: p.reg, tot: p.ag + p.reg, fes: p.fe, locs };
+        }
+      } else {
+        for (const r of state.rows) {
+          const rt = r.route, pin = r.to_pin || "—", loc = norm(r.locality), md = r.mode;
+          const feName = r.dn || (r.primary ? r.primary.name : "");
+          const isDisp = r.remCat === "dispatched";
+
+          if (!routes[rt]) routes[rt] = { name: rt, tot: 0, disp: 0, pend: 0, ag: 0, reg: 0, fes: {}, pins: {}, locs: {} };
+          routes[rt].tot++;
+          if (isDisp) routes[rt].disp++; else routes[rt].pend++;
+          if (md === "agent") routes[rt].ag++; else routes[rt].reg++;
+          if (feName) inc(routes[rt].fes, feName);
+          if (pin !== "—") inc(routes[rt].pins, pin);
+          if (loc) inc(routes[rt].locs, loc);
+
+          if (pin !== "—") {
+            if (!pins[pin]) pins[pin] = { pin, r: rt, ag: 0, reg: 0, tot: 0, fes: {}, locs: {} };
+            pins[pin].tot++;
+            if (md === "agent") pins[pin].ag++; else pins[pin].reg++;
+            if (feName) inc(pins[pin].fes, feName);
+            if (loc) inc(pins[pin].locs, loc);
+          }
+
+          if (r.dn) {
+            const info = getFeInfo(r.dn);
+            if (!fes[r.dn]) fes[r.dn] = { name: r.dn, id: r.fu_emp_id || info.id, md, vt: norm(r.vt) || info.vt, vn: r.vn || info.vn, tot: 0, pdt: {}, routes: {}, pins: {}, locs: {} };
+            fes[r.dn].tot++;
+            inc(fes[r.dn].pdt, r.pdt || "B2C");
+            inc(fes[r.dn].routes, rt);
+            if (pin !== "—") inc(fes[r.dn].pins, pin);
+            if (loc) inc(fes[r.dn].locs, loc);
+          }
+        }
+      }
+      return { routes, fes, pins };
+    }
+
+    function renderTab3() {
+      if (!state.t3Active) return;
+      const { routes, fes, pins } = getT3Dataset();
+      const q = norm(state.t3Filter);
+
+      // BP 01/02 Audit Pill
+      let bpTot = 0, bp0102 = 0;
+      for (const p of Object.values(pins)) {
+        bpTot += p.ag;
+        if (is0102(p.pin)) bp0102 += p.ag;
+      }
+      const pct = bpTot ? Math.round((bp0102 / bpTot) * 100) : 0;
+      const pill = document.getElementById("t3AuditPill");
+      pill.textContent = `BP 01/02: ${pct}% (${bp0102}/${bpTot}) • Other: ${bpTot - bp0102}`;
+      pill.classList.toggle("active", state.t3OutsideOnly);
+
+      const body = document.getElementById("t3Body");
+
+      if (state.t3Sub === "routes") {
+        const list = Object.values(routes).filter((r) => {
+          if (state.t3Mode === "agent" && !r.ag) return false;
+          if (state.t3Mode === "regular" && !r.reg) return false;
+          if (state.t3OutsideOnly && !(r.ag > 0 && Object.keys(r.pins).some((p) => !is0102(p)))) return false;
+          if (q) {
+            const hay = `${r.name} ${Object.keys(r.pins).join(" ")} ${Object.keys(r.locs).join(" ")} ${Object.keys(r.fes).join(" ")}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        }).sort((a, b) => b.tot - a.tot);
+
+        body.innerHTML = '<div class="grid-cards">' + list.map((r) => {
+          const bpP = r.tot ? Math.round((r.ag / r.tot) * 100) : 0;
+          const feList = Object.entries(r.fes).sort((a, b) => b[1] - a[1]).slice(0, 4);
+          const pinList = Object.entries(r.pins).sort((a, b) => b[1] - a[1]);
+          const locList = Object.entries(r.locs).sort((a, b) => b[1] - a[1]);
+          const exp = state.t3ExpRoutes.has(r.name);
+          const locsShown = exp ? locList : locList.slice(0, 12);
+
+          return `
+            <div class="item-card">
+              <div class="card-head">
+                <div class="card-title cap">${esc(r.name)}</div>
+                <div style="display:flex; gap:4px; align-items:center;">
+                  <span class="badge ${bpP >= 50 ? "b-bp" : "b-reg"} mono">${bpP}% BP</span>
+                  <span class="badge b-slate mono">${r.tot}</span>
+                </div>
+              </div>
+              <div class="chips">
+                ${feList.map(([fn, c]) => `<span class="chip">${esc(fn)} ${modeBadge(getFeInfo(fn).md)} <span class="mono">${c}</span></span>`).join("")}
+              </div>
+              <div class="chips">
+                ${pinList.map(([pn, c]) => `<span class="badge ${is0102(pn) ? "b-amber" : "b-slate"} mono">${esc(pn)} (${c})</span>`).join("")}
+              </div>
+              <div class="chips">
+                ${locsShown.map(([ln]) => `<span class="chip cap">${esc(ln)}</span>`).join("")}
+                ${locList.length > 12 ? `<button class="btn btn-sm" type="button" onclick="toggleT3Route('${esc(r.name)}')">${exp ? "−" : "+" + (locList.length - 12)}</button>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("") + "</div>";
+      } else if (state.t3Sub === "fes") {
+        const list = Object.values(fes).filter((f) => {
+          if (state.t3Mode !== "all" && f.md !== state.t3Mode) return false;
+          if (state.t3OutsideOnly && !(f.md === "agent" && Object.keys(f.pins).some((p) => !is0102(p)))) return false;
+          if (q) {
+            const hay = `${f.name} ${f.id} ${f.vn} ${Object.keys(f.routes).join(" ")} ${Object.keys(f.pins).join(" ")} ${Object.keys(f.locs).join(" ")}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        }).sort((a, b) => b.tot - a.tot);
+
+        body.innerHTML = '<div class="grid-cards">' + list.map((f) => `
+          <div class="item-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">${esc(f.name)} ${modeBadge(f.md)}</div>
+                <div class="sub-txt mono">${esc(f.id || "")} • ${esc(f.vt || "")} ${esc(f.vn || "")}</div>
+              </div>
+              <span class="badge b-slate mono">${f.tot}</span>
+            </div>
+            <div class="chips">
+              ${Object.entries(f.pdt).map(([k, v]) => `<span class="badge b-indigo mono">${esc(k)} ${v}</span>`).join("")}
+            </div>
+            <div class="chips">
+              ${Object.entries(f.routes).sort((a, b) => b[1] - a[1]).map(([rn, c]) => `<span class="chip cap">${esc(rn)} <span class="mono">${c}</span></span>`).join("")}
+            </div>
+            <div class="chips">
+              ${Object.entries(f.pins).sort((a, b) => b[1] - a[1]).map(([pn, c]) => `<span class="badge ${is0102(pn) ? "b-amber" : (f.md === "agent" ? "b-rose" : "b-slate")} mono">${esc(pn)} (${c})</span>`).join("")}
+            </div>
+            <div class="chips">
+              ${Object.entries(f.locs).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([ln]) => `<span class="chip cap">${esc(ln)}</span>`).join("")}
+            </div>
+          </div>
+        `).join("") + "</div>";
+      } else {
+        const list = Object.values(pins).filter((p) => {
+          if (state.t3Mode === "agent" && !p.ag) return false;
+          if (state.t3Mode === "regular" && !p.reg) return false;
+          if (state.t3OutsideOnly && !(p.ag > 0 && !is0102(p.pin))) return false;
+          if (q) {
+            const hay = `${p.pin} ${p.r} ${Object.keys(p.fes).join(" ")} ${Object.keys(p.locs).join(" ")}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        }).sort((a, b) => b.tot - a.tot);
+
+        body.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Pincode</th><th>Zone</th><th>Primary Route</th><th>BP</th><th>REG</th><th>BP %</th><th>Top FEs</th><th>Localities</th></tr>
+              </thead>
+              <tbody>
+                ${list.map((p) => {
+                  const bpP = p.tot ? Math.round((p.ag / p.tot) * 100) : 0;
+                  const topFes = Object.entries(p.fes).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${esc(k)} (${v})`).join(", ");
+                  const topLocs = Object.entries(p.locs).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => esc(k)).join(", ");
+                  return `
+                    <tr>
+                      <td class="mono" style="font-weight:700;">${esc(p.pin)}</td>
+                      <td><span class="badge ${is0102(p.pin) ? "b-amber" : "b-slate"}">${is0102(p.pin) ? "01/02" : "Other"}</span></td>
+                      <td class="cap" style="font-weight:600;">${esc(p.r || "—")}</td>
+                      <td class="mono" style="color:var(--bp-fg); font-weight:600;">${p.ag}</td>
+                      <td class="mono" style="color:var(--reg-fg); font-weight:600;">${p.reg}</td>
+                      <td class="mono"><div class="mini-bar"><div class="mini-bar-fill" style="width:${bpP}%"></div></div> ${bpP}%</td>
+                      <td style="font-size:12px;">${topFes || "—"}</td>
+                      <td class="cap" style="font-size:12px; color:var(--text-2);">${topLocs || "—"}</td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    function toggleT3Route(rn) {
+      if (state.t3ExpRoutes.has(rn)) state.t3ExpRoutes.delete(rn);
+      else state.t3ExpRoutes.add(rn);
+      renderTab3();
+    }
+
+    /* =========================================================================
+       10. TAB 4: OFFLINE FINDER
+       ========================================================================= */
+    function renderFinder() {
+      const q = norm(document.getElementById("finderInput").value);
+      const body = document.getElementById("finderBody");
+      const routes = Object.entries(BASELINE.routes);
+
+      const matches = routes.filter(([rn, r]) => {
+        if (state.fMode === "agent" && !r.ag) return false;
+        if (state.fMode === "regular" && !r.reg) return false;
+        if (!q) return true;
+        const hay = `${rn} ${Object.keys(r.pins).join(" ")} ${Object.keys(r.locs).join(" ")} ${Object.keys(r.all).join(" ")}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (!matches.length) {
+        body.innerHTML = '<div class="empty-box" style="padding:24px; color:var(--text-3);">—</div>';
+        return;
+      }
+
+      body.innerHTML = '<div class="grid-cards">' + matches.map(([rn, r]) => {
+        const feMap = (state.fPdt !== "all" && r.pdt[state.fPdt]) ? r.pdt[state.fPdt] : r.all;
+        const ranked = Object.entries(feMap)
+          .sort((a, b) => b[1] - a[1])
+          .map(([name, c]) => ({ name, c, info: getFeInfo(name) }))
+          .filter((f) => state.fMode === "all" || f.info.md === state.fMode);
+
+        const prim = ranked[0];
+        const alts = ranked.slice(1, 3);
+
+        return `
+          <div class="item-card">
+            <div class="card-head">
+              <div class="card-title cap">${esc(rn)}</div>
+              ${prim ? modeBadge(prim.info.md) : ""}
+            </div>
+            <div>
+              <div style="font-weight:700;">${prim ? esc(prim.name) : "—"} <span class="sub-txt mono">${prim ? esc(prim.info.vn || "") : ""}</span></div>
+              ${alts.length ? `<div class="sub-txt">${alts.map((a) => esc(a.name)).join(" • ")}</div>` : ""}
+            </div>
+            <div class="chips">
+              ${Object.keys(r.pins).map((pn) => `<span class="badge ${is0102(pn) ? "b-amber" : "b-slate"} mono">${esc(pn)}</span>`).join("")}
+            </div>
+            <div class="chips">
+              ${Object.keys(r.locs).slice(0, 10).map((ln) => `<span class="chip cap">${esc(ln)}</span>`).join("")}
+            </div>
+          </div>
+        `;
+      }).join("") + "</div>";
+    }
+
+    /* =========================================================================
+       11. WIRING
+       ========================================================================= */
+    function wireSeg(id, cb) {
+      const el = document.getElementById(id);
+      el.querySelectorAll(".seg-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          el.querySelectorAll(".seg-btn").forEach((x) => x.classList.remove("active", "active-bp", "active-reg"));
+          const v = b.dataset.val;
+          b.classList.add(v === "agent" ? "active-bp" : v === "regular" ? "active-reg" : "active");
+          cb(v);
+        });
+      });
+    }
+
+    function switchTab(id) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === id));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === id));
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+      // Upload & Clear
+      const csvInput = document.getElementById("csvInput");
+      document.getElementById("btnUpload").addEventListener("click", () => csvInput.click());
+      document.getElementById("btnClear").addEventListener("click", clearData);
+      csvInput.addEventListener("change", (e) => { if (e.target.files.length) { ingestFiles(e.target.files); e.target.value = ""; } });
+
+      // Global Drag & Drop
+      let dragDepth = 0;
+      window.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth++; document.body.classList.add("drag-active"); });
+      window.addEventListener("dragover", (e) => e.preventDefault());
+      window.addEventListener("dragleave", () => { dragDepth--; if (dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("drag-active"); } });
+      window.addEventListener("drop", (e) => {
+        e.preventDefault(); dragDepth = 0; document.body.classList.remove("drag-active");
+        if (e.dataTransfer.files.length) ingestFiles(e.dataTransfer.files);
+      });
+
+      // Header MWN Search
+      const mwnIn = document.getElementById("headerMwnInput");
+      mwnIn.addEventListener("input", (e) => renderHeaderMwn(e.target.value));
+      mwnIn.addEventListener("keydown", (e) => { if (e.key === "Enter") renderHeaderMwn(mwnIn.value); if (e.key === "Escape") dismissMwn(); });
+      window.addEventListener("keydown", (e) => { if (e.key === "Escape") dismissMwn(); });
+
+      // Queue KPI clicks
+      document.querySelectorAll("#qKpiStrip .kpi-item").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.kpi;
+          if (k === "bp" || k === "reg") {
+            state.qMode = k === "bp" ? "agent" : "regular";
+          } else {
+            state.qRem = k;
+            document.getElementById("qRemSelect").value = k;
+          }
+          state.qPage = 1;
+          renderQueue();
+        });
+      });
+
+      // Queue Toolbar
+      document.getElementById("qRemSelect").addEventListener("change", (e) => { state.qRem = e.target.value; state.qPage = 1; renderQueue(); });
+      wireSeg("qModeSeg", (v) => { state.qMode = v; state.qPage = 1; renderQueue(); });
+      wireSeg("qPinSeg", (v) => { state.qPin = v; state.qPage = 1; renderQueue(); });
+      wireSeg("qPdtSeg", (v) => { state.qPdt = v; state.qPage = 1; renderQueue(); });
+      document.getElementById("qRouteSelect").addEventListener("change", (e) => { state.qRoute = e.target.value; state.qPage = 1; renderQueue(); });
+      document.getElementById("qFilterInput").addEventListener("input", (e) => { state.qFilter = e.target.value; state.qPage = 1; renderQueue(); });
+      document.getElementById("qPrev").addEventListener("click", () => { if (state.qPage > 1) { state.qPage--; renderQueue(); } });
+      document.getElementById("qNext").addEventListener("click", () => { state.qPage++; renderQueue(); });
+
+      document.getElementById("btnExportQueue").addEventListener("click", () => {
+        const hdr = ["MWN", "Route", "Locality", "Pin", "PDT", "Remarks", "Primary_FE", "Mode", "Vehicle", "Alternates", "Basis"];
+        const rows = state.qFiltered.map((r) => [
+          r.mwn, r.route, r.locality, r.to_pin, r.pdt, r.main_remarks,
+          r.primary ? r.primary.name : "", r.mode === "agent" ? "BP" : "REG",
+          r.primary ? r.primary.info.vn : "", r.alts.map((a) => a.name).join(" | "), r.basis
+        ]);
+        exportCsv("shillong_queue.csv", hdr, rows);
+      });
+
+      // Preview Baseline shortcuts
+      const openBaseline = () => {
+        state.t3Active = true; state.t3UseBaseline = true;
+        document.getElementById("t3Empty").classList.add("hidden");
+        document.getElementById("t3Content").classList.remove("hidden");
+        switchTab("pFeRoutes");
+        renderTab3();
+      };
+      document.getElementById("btnQueuePreviewBase").addEventListener("click", openBaseline);
+      document.getElementById("btnT3PreviewBase").addEventListener("click", openBaseline);
+
+      // Bulk MWN
+      document.getElementById("btnBulkLookup").addEventListener("click", runBulk);
+      document.getElementById("btnBulkClear").addEventListener("click", () => { document.getElementById("bulkInput").value = ""; state.bulkRes = []; renderBulk(); });
+      wireSeg("bulkModeSeg", (v) => { state.bulkMode = v; renderBulk(); });
+      document.getElementById("btnBulkCopy").addEventListener("click", () => {
+        const txt = state.bulkRes.map((r) => r.found ? `${r.mwn}\t${r.route}\t${r.primary ? r.primary.name : ""}` : `${r.mwn}\tNot Found`).join("\n");
+        if (txt) copyText(txt);
+      });
+      document.getElementById("btnBulkExport").addEventListener("click", () => {
+        const hdr = ["MWN", "Status", "Route", "Locality", "Pin", "PDT", "Primary_FE", "Mode", "Alternates"];
+        const rows = state.bulkRes.map((r) => r.found
+          ? [r.mwn, r.main_remarks, r.route, r.locality, r.to_pin, r.pdt, r.primary ? r.primary.name : "", r.mode === "agent" ? "BP" : "REG", r.alts.map((a) => a.name).join(" | ")]
+          : [r.mwn, "Not Found", "", "", "", "", "", "", ""]);
+        exportCsv("shillong_bulk_mwn.csv", hdr, rows);
+      });
+
+      // Tab 3
+      wireSeg("t3SubSeg", (v) => { state.t3Sub = v; renderTab3(); });
+      wireSeg("t3ModeSeg", (v) => { state.t3Mode = v; renderTab3(); });
+      document.getElementById("t3AuditPill").addEventListener("click", () => { state.t3OutsideOnly = !state.t3OutsideOnly; renderTab3(); });
+      document.getElementById("t3FilterInput").addEventListener("input", (e) => { state.t3Filter = e.target.value; renderTab3(); });
+
+      // Tab 4 Finder
+      document.getElementById("finderInput").addEventListener("input", renderFinder);
+      wireSeg("finderModeSeg", (v) => { state.fMode = v; renderFinder(); });
+      wireSeg("finderPdtSeg", (v) => { state.fPdt = v; renderFinder(); });
+      renderFinder();
+    });
+  </script>
+</body>
+</html>
