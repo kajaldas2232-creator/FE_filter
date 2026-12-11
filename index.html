@@ -2,117 +2,99 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
-  <title>Hub Operations — Plan, Pending &amp; FE Finder</title>
-  <link rel="stylesheet" href="styles.css">
+  <title>Shillong Hub — FE &amp; Dispatch Finder (v2.0)</title>
+  <link rel="stylesheet" href="styles.css?v=2.0">
 </head>
 <body>
   <div id="progBar"></div>
-  <div class="drop-ov" id="dropOv">Drop AVTD or HQ CSV file anywhere</div>
+  <div class="drop-ov" id="dropOv">Drop HQ or AVTD CSV</div>
 
-  <!-- LOCK SCREEN -->
-  <div id="lockScreen" class="lock-wrap">
-    <div class="lock-card">
-      <div class="lock-icon">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="brand">
+        <span class="dot"></span>
+        <span>Shillong Hub</span>
+        <button type="button" class="ver-pill" id="btnVer" title="Version &amp; updates">v2.0</button>
       </div>
-      <h2>Hub Dispatch Portal</h2>
-      <p class="lock-sub">AES-256 Encrypted · 100% Browser Local</p>
-      <div class="pw-row">
-        <input type="password" id="lockPass" class="inp-lock" placeholder="Enter Hub Passcode" autocomplete="current-password">
-        <button type="button" class="btn btn-icon" id="btnTogglePw" title="Show / Hide">Show</button>
+      <div class="center-box" title="Center filter">
+        <span class="center-lbl">CN</span>
+        <input id="centerInp" value="shillong" autocomplete="off" spellcheck="false">
       </div>
-      <label class="chk-row">
-        <input type="checkbox" id="chkRemember" checked>
-        <span>Keep unlocked for this browser tab</span>
-      </label>
-      <button type="button" class="btn btn-blue btn-full" id="btnUnlock">Unlock Workspace</button>
-      <div id="lockErr" class="lock-err"></div>
-      <div class="lock-foot">Uploaded CSVs never leave your device.</div>
     </div>
-  </div>
 
-  <!-- CHANGE PASSCODE MODAL -->
-  <div id="pwModal" class="modal-bg" style="display:none">
-    <div class="modal-card">
-      <div class="flex" style="margin-bottom:8px">
-        <strong>Change Passcode &amp; Re-encrypt</strong>
-        <button type="button" class="btn btn-xs ml-a" id="btnClosePwModal">Close</button>
-      </div>
-      <p class="sub" style="margin-bottom:10px">Generates a new encrypted <code>data.enc.js</code> with your new passcode. Upload that file to GitHub to update your password.</p>
-      <input type="password" id="newPass1" class="inp-lock" placeholder="New passcode (min 6 chars)" autocomplete="new-password" style="margin-bottom:8px">
-      <input type="password" id="newPass2" class="inp-lock" placeholder="Confirm new passcode" autocomplete="new-password" style="margin-bottom:10px">
-      <div id="pwModalErr" class="lock-err" style="margin-bottom:8px"></div>
-      <button type="button" class="btn btn-pri btn-full" id="btnGenEnc">Download New data.enc.js</button>
+    <div class="search-wrap">
+      <svg class="s-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input id="mwnSearch" class="s-inp" placeholder="Search MWN / CX..." autocomplete="off" spellcheck="false">
+      <button type="button" class="s-clr" id="btnClrSearch" style="display:none" title="Clear">&times;</button>
     </div>
-  </div>
 
-  <!-- MAIN APP (HIDDEN UNTIL UNLOCKED) -->
-  <div id="appShell" style="display:none">
-    <header class="hdr">
-      <div class="hdr-top">
-        <div class="brand"><span class="dot"></span>Hub Dispatch</div>
-        <input id="centerInp" class="inp-sm" value="shillong" title="Center filter" autocomplete="off">
-        <span id="loadPill" class="pill p-mut" style="display:none"></span>
-        <div class="hdr-actions ml-a">
-          <button type="button" class="btn btn-blue" id="btnUpHq">Upload HQ / Plan</button>
-          <button type="button" class="btn btn-pri" id="btnUpAvtd">Upload AVTD</button>
-          <button type="button" class="btn" id="btnAddAvtd" style="display:none">+ AVTD</button>
-          <button type="button" class="btn btn-danger" id="btnClear" style="display:none">Clear</button>
-          <button type="button" class="btn" id="btnPassModal" title="Change Passcode">Key</button>
-          <button type="button" class="btn" id="btnLock" title="Lock & Wipe RAM">Lock</button>
-        </div>
-      </div>
-      <div class="hdr-search">
-        <input id="mwnSearch" class="inp-sm" placeholder="Search MWN / CX Name..." autocomplete="off">
-      </div>
-      <input type="file" id="hqFile" accept=".csv" style="display:none">
-      <input type="file" id="avtdFile" accept=".csv" multiple style="display:none">
-      <input type="file" id="avtdAddFile" accept=".csv" multiple style="display:none">
-    </header>
+    <div class="hdr-right">
+      <span id="loadPill" class="pill p-mut" style="display:none"></span>
+      <button type="button" class="btn btn-blue" id="btnUpHq">Upload HQ</button>
+      <button type="button" class="btn btn-pri" id="btnUpAvtd">Upload AVTD</button>
+      <button type="button" class="btn" id="btnAddAvtd" style="display:none">+ AVTD</button>
+      <button type="button" class="btn btn-danger" id="btnClear" style="display:none">Clear</button>
+    </div>
 
-    <div id="searchCard"></div>
+    <input type="file" id="hqFile" accept=".csv" style="display:none">
+    <input type="file" id="avtdFile" accept=".csv" multiple style="display:none">
+    <input type="file" id="avtdAddFile" accept=".csv" multiple style="display:none">
+  </header>
 
-    <nav class="tabs" id="navTabs">
-      <button type="button" class="tab active" data-t="plan">Plan &amp; Audit <span class="cnt" id="cntPlan">0</span></button>
-      <button type="button" class="tab" data-t="live">Live Pending <span class="cnt" id="cntLive">0</span></button>
-      <button type="button" class="tab" data-t="avtd">AVTD Queue <span class="cnt" id="cntAvtd">0</span></button>
-      <button type="button" class="tab" data-t="bulk">Bulk MWN</button>
-      <button type="button" class="tab" data-t="feroutes">FE &amp; Routes <span class="cnt" id="cntFeRt">0</span></button>
-      <button type="button" class="tab" data-t="finder">Finder</button>
-    </nav>
+  <div id="searchCard"></div>
 
-    <main class="wrap">
-      <section class="pane active" id="p-plan"></section>
-      <section class="pane" id="p-live"></section>
-      <section class="pane" id="p-avtd"></section>
-      <section class="pane" id="p-bulk">
-        <div class="card">
-          <div class="card-b pad">
-            <div class="flex" style="margin-bottom:8px">
-              <strong>Bulk MWN Lookup</strong>
-              <button type="button" class="btn btn-pri btn-xs" id="btnBulkGo">Search</button>
-              <button type="button" class="btn btn-xs" id="btnBulkCopy">Copy TSV</button>
-              <button type="button" class="btn btn-xs" id="btnBulkExp">Export CSV</button>
-              <button type="button" class="btn btn-xs" id="btnBulkClr">Clear</button>
-              <span class="sub ml-a" id="bulkStat"></span>
-            </div>
-            <textarea id="bulkIn" class="box" placeholder="Paste waybills (one per line, comma or space separated)..."></textarea>
+  <nav class="tabs" id="navTabs">
+    <button type="button" class="tab active" data-t="plan">Plan &amp; Audit <span class="cnt" id="cntPlan">0</span></button>
+    <button type="button" class="tab" data-t="live">Live Pending <span class="cnt" id="cntLive">0</span></button>
+    <button type="button" class="tab" data-t="avtd">AVTD Queue <span class="cnt" id="cntAvtd">0</span></button>
+    <button type="button" class="tab" data-t="bulk">Bulk MWN</button>
+    <button type="button" class="tab" data-t="feroutes">FE &amp; Routes <span class="cnt" id="cntFeRt">0</span></button>
+    <button type="button" class="tab" data-t="finder">Finder</button>
+  </nav>
+
+  <main class="wrap">
+    <section class="pane active" id="p-plan"></section>
+    <section class="pane" id="p-live"></section>
+    <section class="pane" id="p-avtd"></section>
+    <section class="pane" id="p-bulk">
+      <div class="card">
+        <div class="card-b pad">
+          <div class="flex" style="margin-bottom:8px">
+            <strong>Bulk MWN</strong>
+            <button type="button" class="btn btn-pri btn-xs" id="btnBulkGo">Search</button>
+            <button type="button" class="btn btn-xs" id="btnBulkCopy">Copy TSV</button>
+            <button type="button" class="btn btn-xs" id="btnBulkExp">Export CSV</button>
+            <button type="button" class="btn btn-xs" id="btnBulkClr">Clear</button>
+            <span class="sub ml-a" id="bulkStat"></span>
           </div>
+          <textarea id="bulkIn" class="box" placeholder="Paste waybills (line, space, or comma separated)..."></textarea>
         </div>
-        <div id="bulkOut"></div>
-      </section>
-      <section class="pane" id="p-feroutes"></section>
-      <section class="pane" id="p-finder"></section>
-    </main>
+      </div>
+      <div id="bulkOut"></div>
+    </section>
+    <section class="pane" id="p-feroutes"></section>
+    <section class="pane" id="p-finder"></section>
+  </main>
+
+  <!-- VERSION / CHANGELOG MODAL -->
+  <div id="verModal" class="modal-bg" style="display:none">
+    <div class="modal-card">
+      <div class="flex" style="margin-bottom:10px">
+        <strong>Shillong Hub Tool</strong>
+        <span class="pill p-reg" id="verTag">v2.0</span>
+        <button type="button" class="btn btn-xs ml-a" id="btnCloseVer">Close</button>
+      </div>
+      <div id="verBody" class="ver-list"></div>
+    </div>
   </div>
 
   <div id="toast"></div>
 
-  <script src="data.enc.js"></script>
-  <script src="app.js"></script>
+  <script src="baseline.js?v=2.0"></script>
+  <script src="app.js?v=2.0"></script>
 </body>
 </html>

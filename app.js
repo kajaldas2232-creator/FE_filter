@@ -1,14 +1,18 @@
-/* Hub Dispatch — Encrypted Client-Side App (Zero Inline Handlers, CSP-Safe) */
+/* Shillong Hub — Plan, Live Pending & AVTD FE Finder */
 (function () {
   'use strict';
 
-  let BASELINE = null;
-  let unlockedPass = '';
-  let failCount = 0;
-  let lockUntil = 0;
-  let idleTimer = null;
-  const IDLE_MS = 30 * 60 * 1000; // 30-min auto-lock
-  const SESS_KEY = 'hub_session_pw_v1';
+  const APP_VERSION = 'v2.0';
+  const APP_UPDATED = '2026-12-11';
+  const CHANGELOG = [
+    { v: 'v2.0', d: '2026-12-11', n: 'Clean minimalist UI, GitHub Pages HTML/CSS/JS split, no lock screen, Plan & Audit + Live Pending + AVTD Queue + version tracker.' },
+    { v: 'v1.4', d: '2026-12-11', n: 'Added Plan & Audit (vehicle estimator, FE segregation, Copy WBs, Miss Audit, MPS master sync).' },
+    { v: 'v1.3', d: '2026-12-11', n: 'Added Live Pending HQ parser (117/116-col auto-fix) + 4-tier CX Name resolution.' },
+    { v: 'v1.2', d: '2026-12-10', n: '3-day Shillong baseline (21 FEs, 11 routes), BP Agent vs Regular + 793001/02 audit.' },
+    { v: 'v1.0', d: '2026-12-09', n: 'Initial 2MB chunked streaming AVTD parser & offline Finder.' }
+  ];
+
+  const BASELINE = window.HUB_BASELINE || { fe: {}, routes: {}, locs: {}, pins: {}, uans: {} };
 
   const HOLD_REMARKS = new Set([
     'on hold. finance embargo',
@@ -55,154 +59,6 @@
   const titleCase = s => String(s || '').replace(/\b\w/g, c => c.toUpperCase());
   const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isNaN(n) ? 0 : n; };
 
-  /* ==================== WEB CRYPTO (AES-256-GCM + PBKDF2) ==================== */
-  function b64ToBytes(b64) {
-    const bin = atob(b64);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-  function bytesToB64(bytes) {
-    let bin = '';
-    const chunk = 0x8000;
-    for (let i = 0; i < bytes.length; i += chunk) {
-      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-    }
-    return btoa(bin);
-  }
-
-  async function deriveAesKey(passphrase, saltBytes, iterations, usages) {
-    const enc = new TextEncoder();
-    const keyMat = await window.crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
-    return window.crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: saltBytes, iterations: iterations, hash: 'SHA-256' },
-      keyMat,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      usages
-    );
-  }
-
-  async function decryptBaseline(passphrase) {
-    if (!window.crypto || !window.crypto.subtle) {
-      throw new Error('HTTPS required for AES-256 decryption (open via GitHub Pages or localhost).');
-    }
-    const encObj = window.HUB_ENC_DATA;
-    if (!encObj || !encObj.ct) throw new Error('Missing data.enc.js file.');
-    const salt = b64ToBytes(encObj.salt);
-    const iv = b64ToBytes(encObj.iv);
-    const ct = b64ToBytes(encObj.ct);
-    const key = await deriveAesKey(passphrase, salt, encObj.iter || 200000, ['decrypt']);
-    const ptBuf = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
-    const jsonText = new TextDecoder().decode(ptBuf);
-    return JSON.parse(jsonText);
-  }
-
-  async function encryptBaseline(obj, newPassphrase) {
-    const salt = window.crypto.getRandomValues(new Uint8Array(16));
-    const iv = window.crypto.getRandomValues(new Uint8Array(12));
-    const iter = 200000;
-    const key = await deriveAesKey(newPassphrase, salt, iter, ['encrypt']);
-    const ptBytes = new TextEncoder().encode(JSON.stringify(obj));
-    const ctBuf = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, ptBytes);
-    return {
-      v: 1,
-      alg: 'AES-256-GCM',
-      kdf: 'PBKDF2-SHA256',
-      iter: iter,
-      salt: bytesToB64(salt),
-      iv: bytesToB64(iv),
-      ct: bytesToB64(new Uint8Array(ctBuf))
-    };
-  }
-
-  function resetIdleTimer() {
-    if (!BASELINE) return;
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      lockWorkspace('Auto-locked after 30 min inactivity');
-    }, IDLE_MS);
-  }
-
-  function wipeLoadedData() {
-    state.avtdRaw = []; state.avtdFiles = []; state.avtdRows = []; state.avtdMap.clear();
-    state.ucidCx.clear(); state.uaidCx.clear();
-    state.liveLearn = { routes: {}, locs: {}, pins: {}, uans: {}, fe: {} };
-    state.hqRaw = []; state.hqFileName = ''; state.hqRows = []; state.hqMap.clear();
-    state.overrides.clear();
-    state.planAudit = { open: false, scanned: new Set(), active: false };
-    state.feAudit = {};
-    state.bulkLast = [];
-  }
-
-  function lockWorkspace(msg) {
-    wipeLoadedData();
-    BASELINE = null;
-    unlockedPass = '';
-    clearTimeout(idleTimer);
-    try { sessionStorage.removeItem(SESS_KEY); } catch (e) {}
-    $('mwnSearch').value = '';
-    $('searchCard').style.display = 'none';
-    $('searchCard').innerHTML = '';
-    $('bulkIn').value = '';
-    $('bulkOut').innerHTML = '';
-    $('pwModal').style.display = 'none';
-    $('appShell').style.display = 'none';
-    $('lockScreen').style.display = 'flex';
-    $('lockPass').value = '';
-    $('lockErr').textContent = msg || '';
-    $('lockPass').focus();
-  }
-
-  async function tryUnlock(pass, saveSession) {
-    const errEl = $('lockErr');
-    const btn = $('btnUnlock');
-    const now = Date.now();
-    if (now < lockUntil) {
-      errEl.textContent = 'Too many attempts. Wait ' + Math.ceil((lockUntil - now) / 1000) + 's.';
-      return;
-    }
-    if (!pass) {
-      errEl.textContent = 'Enter passcode.';
-      return;
-    }
-    btn.disabled = true;
-    btn.textContent = 'Decrypting...';
-    errEl.textContent = '';
-    try {
-      BASELINE = await decryptBaseline(pass);
-      unlockedPass = pass;
-      failCount = 0;
-      if (saveSession) {
-        try { sessionStorage.setItem(SESS_KEY, pass); } catch (e) {}
-      }
-      $('lockScreen').style.display = 'none';
-      $('appShell').style.display = 'block';
-      $('lockPass').value = '';
-      resetIdleTimer();
-      updateHeaderBadges();
-      renderCurrentTab();
-    } catch (e) {
-      failCount++;
-      if (e && String(e.message || '').includes('HTTPS')) {
-        errEl.textContent = e.message;
-      } else {
-        if (failCount >= 5) {
-          lockUntil = Date.now() + 20000;
-          failCount = 0;
-          errEl.textContent = 'Wrong passcode. Locked for 20s.';
-        } else {
-          errEl.textContent = 'Invalid passcode (' + failCount + '/5).';
-        }
-      }
-      try { sessionStorage.removeItem(SESS_KEY); } catch (ex) {}
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Unlock Workspace';
-    }
-  }
-
-  /* ==================== UI HELPERS ==================== */
   let toastT = null;
   function toast(msg) {
     const el = $('toast');
@@ -233,17 +89,16 @@
     if (cb) cb();
   }
 
-  // CSV formula-injection safe export
   function safeCsvCell(v) {
     let s = String(v == null ? '' : v);
-    if (/^[=+@\t\r]/.test(s) || (/^-/.test(s) && isNaN(Number(s)))) {
-      s = "'" + s;
-    }
+    if (/^[=+@\t\r]/.test(s) || (/^-/.test(s) && isNaN(Number(s)))) s = "'" + s;
     return '"' + s.replace(/"/g, '""') + '"';
   }
 
-  function downloadBlob(filename, content, mime) {
-    const blob = new Blob([content], { type: mime });
+  function downloadCSV(filename, headers, rows) {
+    const lines = [headers.map(safeCsvCell).join(',')];
+    for (const r of rows) lines.push(r.map(safeCsvCell).join(','));
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = filename;
@@ -251,12 +106,6 @@
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-  }
-
-  function downloadCSV(filename, headers, rows) {
-    const lines = [headers.map(safeCsvCell).join(',')];
-    for (const r of rows) lines.push(r.map(safeCsvCell).join(','));
-    downloadBlob(filename, lines.join('\n'), 'text/csv;charset=utf-8;');
   }
 
   function setProg(pct) {
@@ -350,25 +199,15 @@
             if (!headers) {
               headers = parseCSVLine(ln.replace(/^\uFEFF/, ''));
               const t = detectCSVType(headers);
-              if (t === 'hq') {
-                setProg(0);
-                resolve({ reroute: 'hq', file });
-                return;
-              }
-              headers.forEach((h, idx) => {
-                const k = h.trim();
-                if (!(k in idxMap)) idxMap[k] = idx;
-              });
+              if (t === 'hq') { setProg(0); resolve({ reroute: 'hq', file }); return; }
+              headers.forEach((h, idx) => { const k = h.trim(); if (!(k in idxMap)) idxMap[k] = idx; });
               cnIdx = idxMap['cn'] !== undefined ? idxMap['cn'] : -1;
               continue;
             }
             totalRows++;
             if (cnIdx >= 0 && ln.toLowerCase().indexOf(centerKey) === -1) continue;
             const cols = parseCSVLine(ln);
-            if (cnIdx >= 0) {
-              const cnVal = (cols[cnIdx] || '').toLowerCase();
-              if (cnVal.indexOf(centerKey) === -1) continue;
-            }
+            if (cnIdx >= 0 && (cols[cnIdx] || '').toLowerCase().indexOf(centerKey) === -1) continue;
             const rec = { _src: file.name };
             for (const k of AVTD_NEEDED) {
               const ci = idxMap[k];
@@ -417,10 +256,8 @@
         if (all.length < 2) { resolve({ reroute: null, kept: 0 }); return; }
         let hdr = all[0].map(h => h.trim());
         const t = detectCSVType(hdr);
-        if (t === 'avtd') {
-          resolve({ reroute: 'avtd', file });
-          return;
-        }
+        if (t === 'avtd') { resolve({ reroute: 'avtd', file }); return; }
+
         const dataRows = all.slice(1);
         const bagIdx = hdr.findIndex(h => h.toLowerCase() === 'bag seal no');
         const modalLen = dataRows.reduce((m, r) => {
@@ -503,19 +340,19 @@
 
   /* ==================== HYBRID SUGGESTION ENGINE ==================== */
   function getFeMeta(feName) {
-    if (!feName || feName === 'Unassigned' || !BASELINE) return { id: '', md: '', vt: '', vn: '' };
+    if (!feName || feName === 'Unassigned') return { id: '', md: '', vt: '', vn: '' };
     return state.liveLearn.fe[feName] || BASELINE.fe[feName] || { id: '', md: '', vt: '', vn: '' };
   }
 
   function getAllFeNames() {
-    const s = new Set(BASELINE ? Object.keys(BASELINE.fe) : []);
+    const s = new Set(Object.keys(BASELINE.fe || {}));
     Object.keys(state.liveLearn.fe).forEach(k => s.add(k));
     return Array.from(s).sort();
   }
 
   function suggest(routeRaw, locRaw, pinRaw, uanRaw, pdtRaw) {
     const L = state.liveLearn;
-    const B = BASELINE || { routes: {}, locs: {}, pins: {}, uans: {}, fe: {} };
+    const B = BASELINE;
     let route = norm(routeRaw);
     if (JUNK_ROUTES.has(route)) route = '';
     const loc = norm(locRaw);
@@ -638,28 +475,13 @@
       const actFe = (r.dn || '').trim();
       const actMd = actFe ? (norm(r.md) || ((r.fu_emp_id || '').toUpperCase().startsWith('BP') ? 'agent' : 'regular')) : sug.md;
       const obj = {
-        mwn,
-        cl: r.cl || '',
-        cx: (r.nm || '').trim(),
-        pdt: (r.pdt || 'B2C').trim(),
-        st: r.st || '',
-        ss: r.ss || '',
-        rem: r.Main_Remarks || '',
-        nsl: r.NSL_REMARKS || '',
-        att: Math.round(num(r.Total_Attempted)),
-        pt: r.pt || '',
-        wt: +num(r.wt_in_kg).toFixed(2),
-        boxes: Math.max(1, Math.round(num(r.box_count))),
-        pin,
-        loc: norm(r.locality),
-        routeRaw: norm(r.flare_info_display_name),
-        routeBp: (r.route_bp_name || '').trim(),
-        actFe,
-        actEmp: (r.fu_emp_id || '').trim(),
-        actVt: norm(r.vt),
-        actVn: (r.vn || '').trim().toUpperCase(),
-        md: actMd,
-        sug,
+        mwn, cl: r.cl || '', cx: (r.nm || '').trim(), pdt: (r.pdt || 'B2C').trim(),
+        st: r.st || '', ss: r.ss || '', rem: r.Main_Remarks || '', nsl: r.NSL_REMARKS || '',
+        att: Math.round(num(r.Total_Attempted)), pt: r.pt || '',
+        wt: +num(r.wt_in_kg).toFixed(2), boxes: Math.max(1, Math.round(num(r.box_count))),
+        pin, loc: norm(r.locality), routeRaw: norm(r.flare_info_display_name),
+        routeBp: (r.route_bp_name || '').trim(), actFe, actEmp: (r.fu_emp_id || '').trim(),
+        actVt: norm(r.vt), actVn: (r.vn || '').trim().toUpperCase(), md: actMd, sug,
         bpOut0102: actMd === 'agent' && pin && !BP_CORE_PINS.has(pin)
       };
       state.avtdRows.push(obj);
@@ -685,14 +507,10 @@
       const staleAvtd = !!(av && (norm(av.rem) === 'dispatched' || norm(av.ss) === 'delivered') && norm(r.st) === 'pending');
 
       const obj = {
-        ...r,
-        cx, cxSrc,
-        sug,
-        assignedFe: sug.fe,
-        assignedRoute: sug.route,
+        ...r, cx, cxSrc, sug,
+        assignedFe: sug.fe, assignedRoute: sug.route,
         isHold, isResched, isExpected,
-        avtdMatch: av || null,
-        staleAvtd
+        avtdMatch: av || null, staleAvtd
       };
       state.hqRows.push(obj);
       state.hqMap.set(r.wb, obj);
@@ -726,21 +544,14 @@
       if (state.overrides.has(r.wb)) {
         const ov = state.overrides.get(r.wb);
         const meta = getFeMeta(ov);
-        r.assignedFe = ov;
-        r.assignedMd = meta.md || '';
-        r.assignedVt = meta.vt || '';
-        r.assignedVn = meta.vn || '';
+        r.assignedFe = ov; r.assignedMd = meta.md || ''; r.assignedVt = meta.vt || ''; r.assignedVn = meta.vn || '';
       } else {
-        r.assignedMd = r.sug.md || '';
-        r.assignedVt = r.sug.vt || '';
-        r.assignedVn = r.sug.vn || '';
+        r.assignedMd = r.sug.md || ''; r.assignedVt = r.sug.vt || ''; r.assignedVn = r.sug.vn || '';
       }
       r.bpOut0102 = r.assignedMd === 'agent' && r.pin && !BP_CORE_PINS.has(r.pin);
     }
 
-    for (const a of state.avtdRows) {
-      a.hqMatch = state.hqMap.get(a.mwn) || null;
-    }
+    for (const a of state.avtdRows) a.hqMatch = state.hqMap.get(a.mwn) || null;
 
     updateHeaderBadges();
     renderCurrentTab();
@@ -763,9 +574,9 @@
     const pill = $('loadPill');
     if (hasAny) {
       const parts = [];
-      if (hqCnt) parts.push('HQ: ' + hqCnt);
-      if (avCnt) parts.push('AVTD: ' + avCnt);
-      pill.textContent = parts.join(' | ');
+      if (hqCnt) parts.push('HQ ' + hqCnt);
+      if (avCnt) parts.push('AVTD ' + avCnt);
+      pill.textContent = parts.join(' · ');
       pill.style.display = '';
     } else {
       pill.style.display = 'none';
@@ -787,6 +598,19 @@
     });
   }
 
+  function bindCardToggles(root) {
+    root.querySelectorAll('[data-toggle]').forEach(h => {
+      h.addEventListener('click', () => {
+        const box = $(h.dataset.toggle);
+        if (!box) return;
+        const open = box.style.display === 'none';
+        box.style.display = open ? 'block' : 'none';
+        const ch = h.querySelector('.chev');
+        if (ch) ch.textContent = open ? '▾' : '▸';
+      });
+    });
+  }
+
   /* ==================== TAB 1: PLAN & AUDIT ==================== */
   function calcVehNeeded(vt, wt, ships, cft) {
     const c = state.cap[vt] || { wt: 600, ships: 35, cft: 120 };
@@ -801,9 +625,9 @@
     const el = $('p-plan');
     if (!state.hqRows.length) {
       el.innerHTML = `<div class="empty">
-        <h3>Upload Expected + In-Center HQ CSV</h3>
-        <p>Estimates vehicles needed, segregates waybills FE-wise, and checks missed dispatches.</p>
-        <button type="button" class="btn btn-blue" data-open-file="hqFile">Upload HQ / Plan CSV</button>
+        <h3>Expected + In-Center Dispatch Planner</h3>
+        <p>Upload HQ CSV for vehicle count, FE-wise waybills &amp; miss audit.</p>
+        <button type="button" class="btn btn-blue" data-open-file="hqFile">Upload HQ CSV</button>
       </div>`;
       bindUploadTriggers(el);
       return;
@@ -894,17 +718,17 @@
       }
       auditHtml = `<div class="drawer">
         <div class="flex" style="margin-bottom:6px">
-          <strong>Hub-Wide Miss Audit</strong>
-          <button type="button" class="btn btn-pri btn-xs" id="btnRunAudit">Run Audit</button>
-          ${state.avtdRows.length ? '<button type="button" class="btn btn-blue btn-xs" id="btnAuditAvtd">Check vs Loaded AVTD</button>' : ''}
-          ${state.planAudit.active ? `<button type="button" class="btn btn-xs" id="btnCopyMissed">Copy Missed (${missedList.length})</button><button type="button" class="btn btn-xs" id="btnExpMissed">Export Missed CSV</button>` : ''}
+          <strong>Miss Audit</strong>
+          <button type="button" class="btn btn-pri btn-xs" id="btnRunAudit">Check</button>
+          ${state.avtdRows.length ? '<button type="button" class="btn btn-blue btn-xs" id="btnAuditAvtd">vs AVTD</button>' : ''}
+          ${state.planAudit.active ? `<button type="button" class="btn btn-xs" id="btnCopyMissed">Copy Missed (${missedList.length})</button><button type="button" class="btn btn-xs" id="btnExpMissed">Export CSV</button>` : ''}
           <button type="button" class="btn btn-xs ml-a" id="btnCloseAudit">Close</button>
         </div>
-        <textarea id="auditTxt" class="box" placeholder="Paste dispatched / scanned waybills to check which assigned shipments were missed...">${esc(Array.from(scanned).join('\n'))}</textarea>
+        <textarea id="auditTxt" class="box" placeholder="Paste dispatched / scanned waybills...">${esc(Array.from(scanned).join('\n'))}</textarea>
         ${state.planAudit.active ? `<div class="flex" style="margin-top:8px">
-          <span class="pill p-ok">Dispatched: ${matched}</span>
-          <span class="pill p-bad">Missed: ${missedList.length}</span>
-          <span class="pill p-mut">Not in Plan: ${extraList.length}</span>
+          <span class="pill p-ok">Dispatched ${matched}</span>
+          <span class="pill p-bad">Missed ${missedList.length}</span>
+          <span class="pill p-mut">Extra ${extraList.length}</span>
         </div>` : ''}
       </div>`;
     }
@@ -916,19 +740,19 @@
         <div class="kpi ${f.bucket==='disp'?'on':''}" data-pb="disp"><div class="kl">Dispatchable</div><div class="kv">${dispAll.length}</div><div class="ks">${totWt.toFixed(0)} kg · ${totCft.toFixed(0)} cft</div></div>
         <div class="kpi ${f.bucket==='exp'?'on':''}" data-pb="exp"><div class="kl">Expected</div><div class="kv">${expCnt}</div><div class="ks">In Transit</div></div>
         <div class="kpi ${f.bucket==='hub'?'on':''}" data-pb="hub"><div class="kl">In-Center</div><div class="kv">${hubCnt}</div><div class="ks">Pending</div></div>
-        <div class="kpi ${f.bucket==='hold'?'on':''}" data-pb="hold"><div class="kl">Holds / Cancel</div><div class="kv">${holdCnt}</div><div class="ks">Excluded</div></div>
-        <div class="kpi"><div class="kl">Est. Vehicles</div><div class="kv">${totVeh}</div><div class="ks">Reg ${regVeh} · BP ${bpVeh}</div></div>
-        <div class="kpi"><div class="kl">Vehicle Mix</div><div class="kv" style="font-size:13px;margin-top:4px">${esc(vtMixStr)}</div><div class="ks">Min merged: ${minFleet}</div></div>
+        <div class="kpi ${f.bucket==='hold'?'on':''}" data-pb="hold"><div class="kl">Holds</div><div class="kv">${holdCnt}</div><div class="ks">Excluded</div></div>
+        <div class="kpi"><div class="kl">Vehicles</div><div class="kv">${totVeh}</div><div class="ks">Reg ${regVeh} · BP ${bpVeh}</div></div>
+        <div class="kpi"><div class="kl">Fleet Mix</div><div class="kv" style="font-size:13px;margin-top:5px">${esc(vtMixStr)}</div><div class="ks">Min ${minFleet}</div></div>
       </div>
 
       <div class="cap-bar">
-        <strong>Capacity:</strong>
+        <strong>Limits</strong>
         ${Object.entries(state.cap).map(([vt, c]) => `
           <span class="cap-grp">
             <span>${esc(vt.split(' ')[0].toUpperCase())}</span>
-            <input type="number" data-cap-vt="${esc(vt)}" data-cap-k="wt" value="${c.wt}" title="Max kg">kg
-            <input type="number" data-cap-vt="${esc(vt)}" data-cap-k="ships" value="${c.ships}" title="Max WBs">wb
-            <input type="number" data-cap-vt="${esc(vt)}" data-cap-k="cft" value="${c.cft}" title="Max CFT">cft
+            <input type="number" data-cap-vt="${esc(vt)}" data-cap-k="wt" value="${c.wt}">kg
+            <input type="number" data-cap-vt="${esc(vt)}" data-cap-k="ships" value="${c.ships}">wb
+            <input type="number" data-cap-vt="${esc(vt)}" data-cap-k="cft" value="${c.cft}">cft
           </span>`).join('')}
       </div>
 
@@ -936,10 +760,10 @@
         <div class="seg">
           <button type="button" class="${f.md==='all'?'on':''}" data-pmd="all">All</button>
           <button type="button" class="${f.md==='regular'?'on-reg':''}" data-pmd="regular">Regular</button>
-          <button type="button" class="${f.md==='agent'?'on-bp':''}" data-pmd="agent">BP Agent</button>
+          <button type="button" class="${f.md==='agent'?'on-bp':''}" data-pmd="agent">BP</button>
         </div>
         <div class="seg">
-          <button type="button" class="${f.pdt==='all'?'on':''}" data-ppdt="all">All PDT</button>
+          <button type="button" class="${f.pdt==='all'?'on':''}" data-ppdt="all">PDT</button>
           <button type="button" class="${f.pdt==='B2C'?'on':''}" data-ppdt="B2C">B2C</button>
           <button type="button" class="${f.pdt==='Heavy'?'on':''}" data-ppdt="Heavy">Heavy</button>
           <button type="button" class="${f.pdt==='B2B'?'on':''}" data-ppdt="B2B">B2B</button>
@@ -948,9 +772,9 @@
           <option value="all">All Routes</option>
           ${allRoutes.map(rt => `<option value="${esc(rt)}" ${f.route===rt?'selected':''}>${esc(titleCase(rt))}</option>`).join('')}
         </select>
-        <input class="inp-sm" id="planQ" placeholder="Filter WB / FE / Loc / PIN..." value="${esc(f.q)}" style="width:190px">
+        <input class="inp-sm" id="planQ" placeholder="Filter..." value="${esc(f.q)}" style="width:170px">
         <button type="button" class="btn btn-blue btn-xs ml-a" id="btnToggleAudit">Miss Audit</button>
-        <button type="button" class="btn btn-xs" id="btnExpPlan">Export Plan CSV</button>
+        <button type="button" class="btn btn-xs" id="btnExpPlan">Export CSV</button>
       </div>
 
       ${auditHtml}
@@ -973,21 +797,23 @@
               for (const w of fa.scanned) if (!assignedSet.has(w)) wrongFe.push(w);
             }
           }
+          const isOpen = gi < 2;
           const overCls = g.calc.utilPct > 100 ? 'over' : '';
           return `<div class="card">
             <div class="card-h" data-toggle="fec-${gi}">
               <div class="flex">
+                <span class="chev">${isOpen ? '▾' : '▸'}</span>
                 <strong>${esc(g.fe)}</strong>
                 ${mdBadge(g.md)}
                 ${g.meta.vt ? `<span class="sub">${esc(titleCase(g.meta.vt))} · <span class="mono">${esc(g.meta.vn || '-')}</span></span>` : ''}
                 <span class="pill p-mut">${esc(g.routes.map(titleCase).join(', '))}</span>
               </div>
               <div class="flex">
-                <span class="pill p-mut"><strong>${g.list.length}</strong> WBs (${g.exp}E / ${g.hub}H)</span>
-                <span class="sub">${g.wt.toFixed(1)} kg · ${g.cft.toFixed(1)} cft</span>
+                <span class="pill p-mut"><strong>${g.list.length}</strong> (${g.exp}E/${g.hub}H)</span>
+                <span class="sub">${g.wt.toFixed(1)}kg · ${g.cft.toFixed(1)}cft</span>
                 <span class="util ${overCls}" title="${g.calc.utilPct}%"><span style="width:${Math.min(100, g.calc.utilPct)}%"></span></span>
-                <span class="pill ${g.calc.need>1?'p-bad':'p-ok'}">${g.calc.need}x Veh</span>
-                ${activeSet ? `<span class="pill ${missedWbs.length?'p-bad':'p-ok'}">${missedWbs.length ? missedWbs.length + ' Missed' : 'All OK'}</span>` : ''}
+                <span class="pill ${g.calc.need>1?'p-bad':'p-ok'}">${g.calc.need}x</span>
+                ${activeSet ? `<span class="pill ${missedWbs.length?'p-bad':'p-ok'}">${missedWbs.length ? missedWbs.length + ' Missed' : 'OK'}</span>` : ''}
                 <button type="button" class="btn btn-xs" data-copy-fe="${esc(g.fe)}">Copy WBs</button>
                 ${missedWbs.length ? `<button type="button" class="btn btn-xs btn-danger" data-copy-femiss="${esc(g.fe)}">Copy Missed</button>` : ''}
                 <button type="button" class="btn btn-xs" data-chk-fe="${esc(g.fe)}">Check FE</button>
@@ -995,18 +821,18 @@
             </div>
             <div class="inline-audit ${fa.open?'open':''}" id="fa-${gi}">
               <div class="flex" style="margin-bottom:6px">
-                <strong>${esc(g.fe)} — Scanned / Dispatched WBs</strong>
+                <strong>${esc(g.fe)} — Scanned WBs</strong>
                 <button type="button" class="btn btn-pri btn-xs" data-run-fe="${esc(g.fe)}" data-fi="${gi}">Check</button>
                 <button type="button" class="btn btn-xs" data-clr-fe="${esc(g.fe)}">Reset</button>
-                ${fa.active ? `<span class="pill p-ok">Matched: ${matchedWbs.length}</span><span class="pill p-bad">Missed: ${missedWbs.length}</span>${wrongFe.length?`<span class="pill p-warn">Wrong FE / Extra: ${wrongFe.length}</span>`:''}` : ''}
+                ${fa.active ? `<span class="pill p-ok">OK ${matchedWbs.length}</span><span class="pill p-bad">Missed ${missedWbs.length}</span>${wrongFe.length?`<span class="pill p-warn">Extra ${wrongFe.length}</span>`:''}` : ''}
               </div>
-              <textarea class="box" id="fat-${gi}" style="min-height:60px" placeholder="Paste WBs scanned by ${esc(g.fe)}...">${esc(Array.from(fa.scanned).join('\n'))}</textarea>
-              ${fa.active && wrongFe.length ? `<div class="sub" style="margin-top:5px;color:var(--warn-fg)">Extra/Wrong FE WBs: <span class="mono">${esc(wrongFe.join(', '))}</span></div>` : ''}
+              <textarea class="box" id="fat-${gi}" style="min-height:58px" placeholder="Paste WBs scanned by ${esc(g.fe)}...">${esc(Array.from(fa.scanned).join('\n'))}</textarea>
+              ${fa.active && wrongFe.length ? `<div class="sub" style="margin-top:5px;color:var(--warn-fg)">Extra: <span class="mono">${esc(wrongFe.join(', '))}</span></div>` : ''}
             </div>
-            <div class="card-b" id="fec-${gi}" style="display:${gi < 2 ? 'block' : 'none'}">
+            <div class="card-b" id="fec-${gi}" style="display:${isOpen ? 'block' : 'none'}">
               <table>
                 <thead><tr>
-                  <th>Waybill</th><th>Status</th><th>CX / Client</th><th>Route / Locality</th><th>PIN</th><th>Bin</th><th>PDT</th><th>Wt / CFT</th><th>COD</th><th>Remarks</th><th>Reassign FE</th>
+                  <th>Waybill</th><th>Status</th><th>CX / Client</th><th>Route / Locality</th><th>PIN</th><th>Bin</th><th>PDT</th><th>Wt / CFT</th><th>COD</th><th>Remarks</th><th>FE</th>
                 </tr></thead>
                 <tbody>
                   ${g.list.map(x => {
@@ -1035,6 +861,7 @@
       </div>
     `;
 
+    bindCardToggles(el);
     el.querySelectorAll('[data-pb]').forEach(b => b.addEventListener('click', () => { state.fPlan.bucket = b.dataset.pb; renderPlan(); }));
     el.querySelectorAll('[data-pmd]').forEach(b => b.addEventListener('click', () => { state.fPlan.md = b.dataset.pmd; renderPlan(); }));
     el.querySelectorAll('[data-ppdt]').forEach(b => b.addEventListener('click', () => { state.fPlan.pdt = b.dataset.ppdt; renderPlan(); }));
@@ -1042,23 +869,15 @@
     const pq = $('planQ'); if (pq) pq.addEventListener('input', () => { state.fPlan.q = pq.value; renderPlan(); });
     el.querySelectorAll('[data-cap-vt]').forEach(inp => {
       inp.addEventListener('change', () => {
-        const vt = inp.dataset.capVt, k = inp.dataset.capK;
-        state.cap[vt][k] = Math.max(1, parseInt(inp.value, 10) || 1);
+        state.cap[inp.dataset.capVt][inp.dataset.capK] = Math.max(1, parseInt(inp.value, 10) || 1);
         renderPlan();
-      });
-    });
-    el.querySelectorAll('[data-toggle]').forEach(h => {
-      h.addEventListener('click', () => {
-        const box = $(h.dataset.toggle);
-        if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
       });
     });
     el.querySelectorAll('[data-copy-fe]').forEach(btn => {
       btn.addEventListener('click', ev => {
         ev.stopPropagation();
-        const fe = btn.dataset.copyFe;
-        const g = feCardsData.find(x => x.fe === fe);
-        if (g) copyText(g.list.map(x => x.wb).join('\n'), `Copied ${g.list.length} WBs (${fe})`);
+        const g = feCardsData.find(x => x.fe === btn.dataset.copyFe);
+        if (g) copyText(g.list.map(x => x.wb).join('\n'), `Copied ${g.list.length} WBs (${g.fe})`);
       });
     });
     el.querySelectorAll('[data-copy-femiss]').forEach(btn => {
@@ -1070,7 +889,7 @@
         const activeSet = (fa && fa.active) ? fa.scanned : state.planAudit.scanned;
         if (g && activeSet) {
           const miss = g.list.filter(x => !activeSet.has(x.wb)).map(x => x.wb);
-          copyText(miss.join('\n'), `Copied ${miss.length} missed WBs (${fe})`);
+          copyText(miss.join('\n'), `Copied ${miss.length} missed (${fe})`);
         }
       });
     });
@@ -1093,51 +912,37 @@
       });
     });
     el.querySelectorAll('[data-clr-fe]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        delete state.feAudit[btn.dataset.clrFe];
-        renderPlan();
-      });
+      btn.addEventListener('click', () => { delete state.feAudit[btn.dataset.clrFe]; renderPlan(); });
     });
     el.querySelectorAll('[data-re-wb]').forEach(sel => {
-      sel.addEventListener('change', () => {
-        state.overrides.set(sel.dataset.reWb, sel.value);
-        rebuildAll();
-      });
+      sel.addEventListener('change', () => { state.overrides.set(sel.dataset.reWb, sel.value); rebuildAll(); });
     });
 
-    const tAud = $('btnToggleAudit');
-    if (tAud) tAud.addEventListener('click', () => { state.planAudit.open = !state.planAudit.open; renderPlan(); });
-    const cAud = $('btnCloseAudit');
-    if (cAud) cAud.addEventListener('click', () => { state.planAudit.open = false; renderPlan(); });
-    const rAud = $('btnRunAudit');
-    if (rAud) rAud.addEventListener('click', () => {
-      const txt = ($('auditTxt') || {}).value || '';
-      const toks = txt.split(/[\s,;]+/).map(cleanWB).filter(Boolean);
+    const tAud = $('btnToggleAudit'); if (tAud) tAud.addEventListener('click', () => { state.planAudit.open = !state.planAudit.open; renderPlan(); });
+    const cAud = $('btnCloseAudit'); if (cAud) cAud.addEventListener('click', () => { state.planAudit.open = false; renderPlan(); });
+    const rAud = $('btnRunAudit'); if (rAud) rAud.addEventListener('click', () => {
+      const toks = (($('auditTxt') || {}).value || '').split(/[\s,;]+/).map(cleanWB).filter(Boolean);
       state.planAudit = { open: true, scanned: new Set(toks), active: true };
       renderPlan();
     });
-    const aAvtd = $('btnAuditAvtd');
-    if (aAvtd) aAvtd.addEventListener('click', () => {
+    const aAvtd = $('btnAuditAvtd'); if (aAvtd) aAvtd.addEventListener('click', () => {
       const dispSet = new Set(state.avtdRows.filter(x => norm(x.rem) === 'dispatched' || x.actFe).map(x => x.mwn));
       state.planAudit = { open: true, scanned: dispSet, active: true };
       renderPlan();
     });
-    const cMiss = $('btnCopyMissed');
-    if (cMiss) cMiss.addEventListener('click', () => {
+    const cMiss = $('btnCopyMissed'); if (cMiss) cMiss.addEventListener('click', () => {
       const miss = dispAll.filter(x => !state.planAudit.scanned.has(x.wb)).map(x => x.wb);
       copyText(miss.join('\n'), `Copied ${miss.length} missed WBs`);
     });
-    const eMiss = $('btnExpMissed');
-    if (eMiss) eMiss.addEventListener('click', () => {
+    const eMiss = $('btnExpMissed'); if (eMiss) eMiss.addEventListener('click', () => {
       const miss = dispAll.filter(x => !state.planAudit.scanned.has(x.wb));
-      downloadCSV('Missed_Waybills.csv',
+      downloadCSV('Shillong_Missed_WBs.csv',
         ['Waybill','Assigned_FE','Mode','Route','Locality','PIN','Bin','PDT','Weight_kg','COD','Status','Remarks','CX_Name'],
         miss.map(x => [x.wb, x.assignedFe, x.assignedMd, x.assignedRoute, x.loc, x.pin, x.bin, x.pdt, x.wt, x.cod, x.st, x.rem, x.cx])
       );
     });
-    const ePlan = $('btnExpPlan');
-    if (ePlan) ePlan.addEventListener('click', () => {
-      downloadCSV('Dispatch_Plan.csv',
+    const ePlan = $('btnExpPlan'); if (ePlan) ePlan.addEventListener('click', () => {
+      downloadCSV('Shillong_Dispatch_Plan.csv',
         ['Waybill','MPS_Master','Assigned_FE','Mode','Vehicle_Type','Vehicle_No','Route','Locality','PIN','Bin','PDT','Weight_kg','CFT','COD','Status','Remarks','CX_Name','Client'],
         rows.map(x => [x.wb, x.mwb, x.assignedFe, x.assignedMd, x.assignedVt, x.assignedVn, x.assignedRoute, x.loc, x.pin, x.bin, x.pdt, x.wt, x.cft, x.cod, x.st, x.rem, x.cx, x.cl])
       );
@@ -1149,9 +954,9 @@
     const el = $('p-live');
     if (!state.hqRows.length) {
       el.innerHTML = `<div class="empty">
-        <h3>Upload Live Pending HQ CSV</h3>
-        <p>Route-wise pending segregation with FE suggestion, Hub Bin, and CX Name.</p>
-        <button type="button" class="btn btn-blue" data-open-file="hqFile">Upload HQ / Plan CSV</button>
+        <h3>Live Pending</h3>
+        <p>Upload HQ CSV for route-wise pending, bins, FE &amp; CX Name.</p>
+        <button type="button" class="btn btn-blue" data-open-file="hqFile">Upload HQ CSV</button>
       </div>`;
       bindUploadTriggers(el);
       return;
@@ -1190,31 +995,31 @@
         <div class="kpi ${f.status==='exp'?'on':''}" data-ls="exp"><div class="kl">In Transit</div><div class="kv">${expOnly.length}</div></div>
         <div class="kpi ${f.status==='all'?'on':''}" data-ls="all"><div class="kl">Total HQ</div><div class="kv">${all.length}</div></div>
         <div class="kpi ${f.cxOnly?'on':''}" id="kpiCx"><div class="kl">CX Matched</div><div class="kv">${cxCount}/${all.length}</div><div class="ks">${cxCount < all.length && !state.avtdRows.length ? '+ Upload AVTD' : 'Resolved'}</div></div>
-        ${staleCount ? `<div class="kpi"><div class="kl">AVTD Stale</div><div class="kv" style="color:var(--bad-fg)">${staleCount}</div><div class="ks">Status mismatch</div></div>` : ''}
+        ${staleCount ? `<div class="kpi"><div class="kl">AVTD Stale</div><div class="kv" style="color:var(--bad-fg)">${staleCount}</div></div>` : ''}
       </div>
 
       <div class="bar">
         <div class="seg">
-          <button type="button" class="${f.view==='route'?'on':''}" data-lv="route">Route Cards</button>
+          <button type="button" class="${f.view==='route'?'on':''}" data-lv="route">Routes</button>
           <button type="button" class="${f.view==='table'?'on':''}" data-lv="table">Table</button>
         </div>
         <div class="seg">
           <button type="button" class="${f.md==='all'?'on':''}" data-lmd="all">All</button>
           <button type="button" class="${f.md==='regular'?'on-reg':''}" data-lmd="regular">Regular</button>
-          <button type="button" class="${f.md==='agent'?'on-bp':''}" data-lmd="agent">BP Agent</button>
+          <button type="button" class="${f.md==='agent'?'on-bp':''}" data-lmd="agent">BP</button>
         </div>
         <div class="seg">
-          <button type="button" class="${f.pinScope==='all'?'on':''}" data-lp="all">All PINs</button>
-          <button type="button" class="${f.pinScope==='0102'?'on-bp':''}" data-lp="0102">793001/02</button>
-          <button type="button" class="${f.pinScope==='out'?'on':''}" data-lp="out">Outside 01/02</button>
+          <button type="button" class="${f.pinScope==='all'?'on':''}" data-lp="all">PIN</button>
+          <button type="button" class="${f.pinScope==='0102'?'on-bp':''}" data-lp="0102">01/02</button>
+          <button type="button" class="${f.pinScope==='out'?'on':''}" data-lp="out">Other</button>
         </div>
         <div class="seg">
-          <button type="button" class="${f.pdt==='all'?'on':''}" data-lpdt="all">All PDT</button>
+          <button type="button" class="${f.pdt==='all'?'on':''}" data-lpdt="all">PDT</button>
           <button type="button" class="${f.pdt==='B2C'?'on':''}" data-lpdt="B2C">B2C</button>
           <button type="button" class="${f.pdt==='Heavy'?'on':''}" data-lpdt="Heavy">Heavy</button>
           <button type="button" class="${f.pdt==='B2B'?'on':''}" data-lpdt="B2B">B2B</button>
         </div>
-        <input class="inp-sm" id="liveQ" placeholder="Search WB / CX / Route / PIN..." value="${esc(f.q)}" style="width:190px">
+        <input class="inp-sm" id="liveQ" placeholder="Filter..." value="${esc(f.q)}" style="width:170px">
         ${cxCount < all.length && !state.avtdRows.length ? '<button type="button" class="btn btn-xs" data-open-file="avtdFile">+ AVTD for CX</button>' : ''}
         <button type="button" class="btn btn-xs ml-a" id="btnExpLive">Export CSV</button>
       </div>
@@ -1226,22 +1031,24 @@
         const bins = Array.from(new Set(list.map(x => x.bin).filter(Boolean))).slice(0, 6).join(', ');
         const pins = Array.from(new Set(list.map(x => x.pin).filter(Boolean))).join(', ');
         const codSum = list.reduce((s, x) => s + x.cod, 0);
+        const isOpen = ri < 3;
         return `<div class="card">
-          <div class="card-h" data-ltog="lrc-${ri}">
+          <div class="card-h" data-toggle="lrc-${ri}">
             <div class="flex">
+              <span class="chev">${isOpen ? '▾' : '▸'}</span>
               <strong>${esc(titleCase(rt))}</strong>
-              ${rt === 'misroute' ? '<span class="pill p-bad">Non-Shillong PIN</span>' : ''}
+              ${rt === 'misroute' ? '<span class="pill p-bad">Non-Shillong</span>' : ''}
               <span class="pill p-mut"><strong>${list.length}</strong></span>
               <span class="sub">${esc(feStr)}</span>
             </div>
             <div class="flex">
-              ${bins ? `<span class="sub mono">Bin: ${esc(bins)}</span>` : ''}
-              <span class="sub mono">PIN: ${esc(pins)}</span>
-              ${codSum ? `<span class="pill p-warn">COD ₹${codSum.toLocaleString('en-IN')}</span>` : ''}
+              ${bins ? `<span class="sub mono">${esc(bins)}</span>` : ''}
+              <span class="sub mono">${esc(pins)}</span>
+              ${codSum ? `<span class="pill p-warn">₹${codSum.toLocaleString('en-IN')}</span>` : ''}
               <button type="button" class="btn btn-xs" data-lcopy="${esc(rt)}">Copy WBs</button>
             </div>
           </div>
-          <div class="card-b" id="lrc-${ri}" style="display:${ri < 3 ? 'block' : 'none'}">
+          <div class="card-b" id="lrc-${ri}" style="display:${isOpen ? 'block' : 'none'}">
             ${renderLiveTableHTML(list)}
           </div>
         </div>`;
@@ -1249,6 +1056,7 @@
     `;
 
     bindUploadTriggers(el);
+    bindCardToggles(el);
     el.querySelectorAll('[data-ls]').forEach(b => b.addEventListener('click', () => { state.fLive.status = b.dataset.ls; renderLive(); }));
     el.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => { state.fLive.view = b.dataset.lv; renderLive(); }));
     el.querySelectorAll('[data-lmd]').forEach(b => b.addEventListener('click', () => { state.fLive.md = b.dataset.lmd; renderLive(); }));
@@ -1256,12 +1064,6 @@
     el.querySelectorAll('[data-lpdt]').forEach(b => b.addEventListener('click', () => { state.fLive.pdt = b.dataset.lpdt; renderLive(); }));
     const kcx = $('kpiCx'); if (kcx) kcx.addEventListener('click', () => { state.fLive.cxOnly = !state.fLive.cxOnly; renderLive(); });
     const lq = $('liveQ'); if (lq) lq.addEventListener('input', () => { state.fLive.q = lq.value; renderLive(); });
-    el.querySelectorAll('[data-ltog]').forEach(h => {
-      h.addEventListener('click', () => {
-        const box = $(h.dataset.ltog);
-        if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
-      });
-    });
     el.querySelectorAll('[data-lcopy]').forEach(btn => {
       btn.addEventListener('click', ev => {
         ev.stopPropagation();
@@ -1271,7 +1073,7 @@
     });
     const eliv = $('btnExpLive');
     if (eliv) eliv.addEventListener('click', () => {
-      downloadCSV('Live_Pending.csv',
+      downloadCSV('Shillong_Live_Pending.csv',
         ['Waybill','CX_Name','Client','Route','Locality','PIN','Bin','Suggested_FE','Alternate_FE','Mode','PDT','COD','Weight_kg','Status','Remarks'],
         rows.map(x => [x.wb, x.cx, x.cl, x.assignedRoute, x.loc, x.pin, x.bin, x.assignedFe, x.sug.alts.join(' / '), x.assignedMd, x.pdt, x.cod, x.wt, x.st, x.rem])
       );
@@ -1281,11 +1083,11 @@
   function renderLiveTableHTML(list) {
     return `<table>
       <thead><tr>
-        <th>Waybill</th><th>CX Name / Client</th><th>Locality / PIN</th><th>Bin</th><th>PDT</th><th>Suggested FE</th><th>Alt FE</th><th>COD</th><th>Remarks</th>
+        <th>Waybill</th><th>CX Name / Client</th><th>Locality / PIN</th><th>Bin</th><th>PDT</th><th>FE</th><th>Alt FE</th><th>COD</th><th>Remarks</th>
       </tr></thead>
       <tbody>
         ${list.map(x => `<tr>
-          <td class="mono"><strong>${esc(x.wb)}</strong>${x.staleAvtd ? ' <span class="pill p-bad" title="AVTD showed Dispatched/Delivered">AVTD Stale</span>' : ''}</td>
+          <td class="mono"><strong>${esc(x.wb)}</strong>${x.staleAvtd ? ' <span class="pill p-bad">Stale</span>' : ''}</td>
           <td>${x.cx ? `<strong>${esc(x.cx)}</strong> <span class="pill p-ok">${esc(x.cxSrc)}</span><div class="sub">${esc(x.cl)}</div>` : `<span class="sub">${esc(x.cl)}</span>`}</td>
           <td>${esc(titleCase(x.loc || x.city || '-'))}<div class="sub mono">${esc(x.pin)}${x.bpOut0102 ? ' <span class="pill p-bad">!</span>' : ''}</div></td>
           <td class="mono">${esc(x.bin || '-')}</td>
@@ -1304,8 +1106,8 @@
     const el = $('p-avtd');
     if (!state.avtdRows.length) {
       el.innerHTML = `<div class="empty">
-        <h3>Upload AVTD CSV (80MB–250MB+ supported)</h3>
-        <p>Streams in 2MB chunks, filters to "${esc($('centerInp').value)}" and suggests Route &amp; FE.</p>
+        <h3>AVTD Queue</h3>
+        <p>Streams 80MB–250MB+ CSVs in 2MB chunks, filtered to "${esc($('centerInp').value)}".</p>
         <button type="button" class="btn btn-pri" data-open-file="avtdFile">Upload AVTD CSV</button>
       </div>`;
       bindUploadTriggers(el);
@@ -1350,22 +1152,22 @@
         <div class="kpi ${f.rem==='post'?'on':''}" data-ar="post"><div class="kl">Post Cutoff</div><div class="kv">${cPost}</div></div>
         <div class="kpi ${f.rem==='client'?'on':''}" data-ar="client"><div class="kl">Client Issue</div><div class="kv">${cCli}</div></div>
         <div class="kpi ${f.rem==='disp'?'on':''}" data-ar="disp"><div class="kl">Dispatched</div><div class="kv">${cDisp}</div></div>
-        <div class="kpi ${f.rem==='all'?'on':''}" data-ar="all"><div class="kl">Total Filtered</div><div class="kv">${all.length}</div></div>
+        <div class="kpi ${f.rem==='all'?'on':''}" data-ar="all"><div class="kl">Total</div><div class="kv">${all.length}</div></div>
       </div>
 
       <div class="bar">
         <div class="seg">
           <button type="button" class="${f.md==='all'?'on':''}" data-amd="all">All</button>
           <button type="button" class="${f.md==='regular'?'on-reg':''}" data-amd="regular">Regular</button>
-          <button type="button" class="${f.md==='agent'?'on-bp':''}" data-amd="agent">BP Agent</button>
+          <button type="button" class="${f.md==='agent'?'on-bp':''}" data-amd="agent">BP</button>
         </div>
         <div class="seg">
-          <button type="button" class="${f.pinScope==='all'?'on':''}" data-ap="all">All PINs</button>
-          <button type="button" class="${f.pinScope==='0102'?'on-bp':''}" data-ap="0102">793001/02</button>
-          <button type="button" class="${f.pinScope==='out'?'on':''}" data-ap="out">Outside 01/02</button>
+          <button type="button" class="${f.pinScope==='all'?'on':''}" data-ap="all">PIN</button>
+          <button type="button" class="${f.pinScope==='0102'?'on-bp':''}" data-ap="0102">01/02</button>
+          <button type="button" class="${f.pinScope==='out'?'on':''}" data-ap="out">Other</button>
         </div>
         <div class="seg">
-          <button type="button" class="${f.pdt==='all'?'on':''}" data-apdt="all">All PDT</button>
+          <button type="button" class="${f.pdt==='all'?'on':''}" data-apdt="all">PDT</button>
           <button type="button" class="${f.pdt==='B2C'?'on':''}" data-apdt="B2C">B2C</button>
           <button type="button" class="${f.pdt==='Heavy'?'on':''}" data-apdt="Heavy">Heavy</button>
           <button type="button" class="${f.pdt==='B2B'?'on':''}" data-apdt="B2B">B2B</button>
@@ -1374,8 +1176,8 @@
           <option value="all">All Routes</option>
           ${allRoutes.map(rt => `<option value="${esc(rt)}" ${f.route===rt?'selected':''}>${esc(titleCase(rt))}</option>`).join('')}
         </select>
-        <input class="inp-sm" id="avtdQ" placeholder="Search MWN / CX / FE / PIN..." value="${esc(f.q)}" style="width:190px">
-        <button type="button" class="btn btn-xs ml-a" id="btnCopyAvtd">Copy WBs (${rows.length})</button>
+        <input class="inp-sm" id="avtdQ" placeholder="Filter..." value="${esc(f.q)}" style="width:170px">
+        <button type="button" class="btn btn-xs ml-a" id="btnCopyAvtd">Copy (${rows.length})</button>
         <button type="button" class="btn btn-xs" id="btnExpAvtd">Export CSV</button>
       </div>
 
@@ -1383,18 +1185,18 @@
         <div class="card-b">
           <table>
             <thead><tr>
-              <th>MWN</th><th>Main Remarks</th><th>CX Name</th><th>Route / Locality</th><th>PIN</th><th>PDT</th><th>FE (Actual / Suggested)</th><th>Alt FEs</th><th>Vehicle</th>
+              <th>MWN</th><th>Remarks</th><th>CX Name</th><th>Route / Locality</th><th>PIN</th><th>PDT</th><th>FE</th><th>Alt FE</th><th>Vehicle</th>
             </tr></thead>
             <tbody>
               ${pageRows.map(x => {
                 const feShow = x.actFe || x.sug.fe;
                 const vehShow = x.actFe ? `${x.actVt} · ${x.actVn}` : `${x.sug.vt} · ${x.sug.vn}`;
                 return `<tr>
-                  <td class="mono"><strong>${esc(x.mwn)}</strong>${x.hqMatch ? ` <span class="pill p-warn" title="Live HQ: ${esc(x.hqMatch.st)}">HQ: ${esc(x.hqMatch.st)}</span>` : ''}</td>
+                  <td class="mono"><strong>${esc(x.mwn)}</strong>${x.hqMatch ? ` <span class="pill p-warn">HQ:${esc(x.hqMatch.st)}</span>` : ''}</td>
                   <td><span class="pill ${norm(x.rem)==='dispatched'?'p-ok':'p-warn'}">${esc(x.rem || x.ss)}</span><div class="sub">${esc(x.nsl)}</div></td>
                   <td><strong>${esc(x.cx || '-')}</strong><div class="sub">${esc(x.cl)}</div></td>
                   <td><strong>${esc(titleCase(x.sug.route))}</strong><div class="sub">${esc(titleCase(x.loc || '-'))}</div></td>
-                  <td class="mono">${esc(x.pin)}${x.bpOut0102 ? ' <span class="pill p-bad" title="BP outside 01/02">!</span>' : ''}</td>
+                  <td class="mono">${esc(x.pin)}${x.bpOut0102 ? ' <span class="pill p-bad">!</span>' : ''}</td>
                   <td><span class="pill p-mut">${esc(x.pdt)}</span></td>
                   <td><strong>${esc(feShow)}</strong> ${mdBadge(x.md)}${x.actFe ? '' : ' <span class="sub">(Sug)</span>'}</td>
                   <td class="sub">${esc(x.sug.alts.join(', ') || '-')}</td>
@@ -1405,7 +1207,7 @@
           </table>
         </div>
         <div class="pg">
-          <span>Showing ${rows.length ? (f.page-1)*PER+1 : 0}–${Math.min(f.page*PER, rows.length)} of ${rows.length}</span>
+          <span>${rows.length ? (f.page-1)*PER+1 : 0}–${Math.min(f.page*PER, rows.length)} of ${rows.length}</span>
           <div class="flex">
             <button type="button" class="btn btn-xs" id="pgPrev" ${f.page<=1?'disabled':''}>Prev</button>
             <span>${f.page} / ${maxPg}</span>
@@ -1425,7 +1227,7 @@
     const pn = $('pgNext'); if (pn) pn.addEventListener('click', () => { state.fAvtd.page++; renderAvtd(); });
     const ca = $('btnCopyAvtd'); if (ca) ca.addEventListener('click', () => copyText(rows.map(x => x.mwn).join('\n'), `Copied ${rows.length} MWNs`));
     const ea = $('btnExpAvtd'); if (ea) ea.addEventListener('click', () => {
-      downloadCSV('AVTD_Filtered.csv',
+      downloadCSV('Shillong_AVTD_Filtered.csv',
         ['MWN','Main_Remarks','NSL','CX_Name','Route','Locality','PIN','PDT','FE','Alternate_FE','Mode','Vehicle'],
         rows.map(x => [x.mwn, x.rem, x.nsl, x.cx, x.sug.route, x.loc, x.pin, x.pdt, x.actFe || x.sug.fe, x.sug.alts.join(' / '), x.md, x.actVn || x.sug.vn])
       );
@@ -1456,14 +1258,14 @@
           st: av.rem || av.ss, rem: av.nsl
         };
       }
-      return { wb, found: false, src: '-', cx: '-', route: '-', loc: '-', pin: '-', bin: '-', pdt: '-', fe: 'Not Found', alts: '-', md: '', vn: '-', st: '-', rem: 'Upload CSV containing MWN' };
+      return { wb, found: false, src: '-', cx: '-', route: '-', loc: '-', pin: '-', bin: '-', pdt: '-', fe: 'Not Found', alts: '-', md: '', vn: '-', st: '-', rem: '-' };
     });
     state.bulkLast = out;
     const fnd = out.filter(x => x.found).length;
-    $('bulkStat').textContent = uniq.length ? `${fnd} / ${uniq.length} found` : '';
+    $('bulkStat').textContent = uniq.length ? `${fnd}/${uniq.length} found` : '';
     $('bulkOut').innerHTML = uniq.length ? `<div class="card"><div class="card-b">
       <table>
-        <thead><tr><th>MWN</th><th>Source</th><th>CX Name</th><th>Route / Locality</th><th>PIN</th><th>Bin</th><th>FE</th><th>Alt FE</th><th>Status / Remarks</th></tr></thead>
+        <thead><tr><th>MWN</th><th>Source</th><th>CX</th><th>Route / Locality</th><th>PIN</th><th>Bin</th><th>FE</th><th>Alt FE</th><th>Status</th></tr></thead>
         <tbody>${out.map(x => `<tr>
           <td class="mono"><strong>${esc(x.wb)}</strong></td>
           <td><span class="pill ${x.found?'p-ok':'p-bad'}">${esc(x.src)}</span></td>
@@ -1486,11 +1288,11 @@
     const hasHq = state.hqRows.length > 0;
     if (!hasAvtd && !hasHq) {
       el.innerHTML = `<div class="empty">
-        <h3>Upload AVTD or HQ CSV</h3>
-        <p>Shows active Routes, FEs, Localities, Pincodes and BP 793001/02 audit from your uploaded file.</p>
+        <h3>FE &amp; Routes</h3>
+        <p>Upload AVTD or HQ CSV to view routes, FEs, locations &amp; pincodes.</p>
         <div class="flex" style="justify-content:center">
-          <button type="button" class="btn btn-pri" data-open-file="avtdFile">Upload AVTD CSV</button>
-          <button type="button" class="btn btn-blue" data-open-file="hqFile">Upload HQ CSV</button>
+          <button type="button" class="btn btn-pri" data-open-file="avtdFile">Upload AVTD</button>
+          <button type="button" class="btn btn-blue" data-open-file="hqFile">Upload HQ</button>
         </div>
       </div>`;
       bindUploadTriggers(el);
@@ -1538,7 +1340,7 @@
           </div>
           <div class="sub" style="margin-bottom:4px"><strong>FEs:</strong> ${esc(topFes)}</div>
           <div class="sub mono" style="margin-bottom:4px"><strong>PINs:</strong> ${esc(topPins || '-')}</div>
-          <div class="sub"><strong>Locations:</strong> ${esc(topLocs || '-')}</div>
+          <div class="sub"><strong>Locs:</strong> ${esc(topLocs || '-')}</div>
         </div></div>`;
       }).join('')}</div>`;
     } else if (f.sub === 'fes') {
@@ -1610,10 +1412,10 @@
         <div class="seg">
           <button type="button" class="${f.md==='all'?'on':''}" data-frmd="all">All</button>
           <button type="button" class="${f.md==='regular'?'on-reg':''}" data-frmd="regular">Regular</button>
-          <button type="button" class="${f.md==='agent'?'on-bp':''}" data-frmd="agent">BP Agent</button>
+          <button type="button" class="${f.md==='agent'?'on-bp':''}" data-frmd="agent">BP</button>
         </div>
-        <input class="inp-sm" id="frQ" placeholder="Filter route / FE / location / PIN..." value="${esc(f.q)}" style="width:220px">
-        <span class="pill p-bp ml-a">BP 793001/02: ${bpIn}/${bpAll.length} (${bpPct}%)</span>
+        <input class="inp-sm" id="frQ" placeholder="Filter..." value="${esc(f.q)}" style="width:190px">
+        <span class="pill p-bp ml-a">BP 01/02: ${bpIn}/${bpAll.length} (${bpPct}%)</span>
       </div>
       ${bodyHtml}
     `;
@@ -1626,7 +1428,6 @@
   /* ==================== TAB 6: OFFLINE FINDER ==================== */
   function renderFinder() {
     const el = $('p-finder');
-    if (!BASELINE) return;
     const f = state.fFind;
     const q = norm(f.q);
 
@@ -1636,16 +1437,16 @@
       const sug = suggest(BASELINE.routes[q] ? q : '', isPin ? '' : q, isPin ? q : '', '', f.pdt === 'all' ? 'B2C' : f.pdt);
       if (sug.fe !== 'Unassigned') {
         quickHtml = `<div class="card"><div class="card-b pad flex">
-          <span><strong>Match:</strong> ${esc(titleCase(q))}</span>
-          <span class="pill p-mut">Route: ${esc(titleCase(sug.route))}</span>
-          <span><strong>Primary FE:</strong> ${esc(sug.fe)} ${mdBadge(sug.md)}</span>
+          <strong>${esc(titleCase(q))}</strong>
+          <span class="pill p-mut">${esc(titleCase(sug.route))}</span>
+          <span>FE: <strong>${esc(sug.fe)}</strong> ${mdBadge(sug.md)}</span>
           <span class="sub mono">${esc(titleCase(sug.vt))} · ${esc(sug.vn)}</span>
-          <span class="sub"><strong>Alt:</strong> ${esc(sug.alts.join(', ') || '-')}</span>
+          <span class="sub">Alt: ${esc(sug.alts.join(', ') || '-')}</span>
         </div></div>`;
       }
     }
 
-    const routes = Object.entries(BASELINE.routes).filter(([rt, o]) => {
+    const routes = Object.entries(BASELINE.routes || {}).filter(([rt, o]) => {
       if (f.md === 'agent' && !o.ag) return false;
       if (f.md === 'regular' && !o.reg) return false;
       if (!q) return true;
@@ -1658,14 +1459,14 @@
 
     el.innerHTML = `
       <div class="bar">
-        <input class="inp-sm" id="findQ" placeholder="Type Locality, PIN (793001), Route or FE..." value="${esc(f.q)}" style="width:280px">
+        <input class="inp-sm" id="findQ" placeholder="Locality, PIN (793001), Route, or FE..." value="${esc(f.q)}" style="width:260px">
         <div class="seg">
           <button type="button" class="${f.md==='all'?'on':''}" data-fmd="all">All</button>
           <button type="button" class="${f.md==='regular'?'on-reg':''}" data-fmd="regular">Regular</button>
-          <button type="button" class="${f.md==='agent'?'on-bp':''}" data-fmd="agent">BP Agent</button>
+          <button type="button" class="${f.md==='agent'?'on-bp':''}" data-fmd="agent">BP</button>
         </div>
         <div class="seg">
-          <button type="button" class="${f.pdt==='all'?'on':''}" data-fpdt="all">All PDT</button>
+          <button type="button" class="${f.pdt==='all'?'on':''}" data-fpdt="all">PDT</button>
           <button type="button" class="${f.pdt==='B2C'?'on':''}" data-fpdt="B2C">B2C</button>
           <button type="button" class="${f.pdt==='Heavy'?'on':''}" data-fpdt="Heavy">Heavy</button>
           <button type="button" class="${f.pdt==='B2B'?'on':''}" data-fpdt="B2B">B2B</button>
@@ -1684,7 +1485,7 @@
           return `<div class="card"><div class="card-b pad">
             <div class="flex" style="margin-bottom:5px">
               <strong>${esc(titleCase(rt))}</strong>
-              ${o.bp ? '<span class="pill p-bp">BP Route</span>' : '<span class="pill p-reg">Regular Zone</span>'}
+              ${o.bp ? '<span class="pill p-bp">BP</span>' : '<span class="pill p-reg">REG</span>'}
               <span class="sub ml-a">REG ${o.reg} · BP ${o.ag}</span>
             </div>
             <div class="sub" style="margin-bottom:3px"><strong>FEs:</strong> ${esc(fes || '-')}</div>
@@ -1704,6 +1505,7 @@
   function runHeaderSearch() {
     const raw = ($('mwnSearch').value || '').trim();
     const card = $('searchCard');
+    $('btnClrSearch').style.display = raw ? '' : 'none';
     if (!raw) { card.style.display = 'none'; card.innerHTML = ''; return; }
     const wb = cleanWB(raw);
     const ql = raw.toLowerCase();
@@ -1713,9 +1515,8 @@
 
     if (!hq && !av) {
       card.style.display = 'block';
-      card.innerHTML = `<div class="flex"><span>No match for <strong class="mono">${esc(raw)}</strong> in loaded files.</span><button type="button" class="btn btn-xs ml-a" id="btnCloseSearch">Close</button></div>`;
-      const cs = $('btnCloseSearch');
-      if (cs) cs.addEventListener('click', () => { $('mwnSearch').value = ''; card.style.display = 'none'; });
+      card.innerHTML = `<div class="flex"><span>No match for <strong class="mono">${esc(raw)}</strong></span><button type="button" class="btn btn-xs ml-a" id="btnCloseSearch">Close</button></div>`;
+      $('btnCloseSearch').addEventListener('click', clearSearch);
       return;
     }
 
@@ -1734,17 +1535,34 @@
     card.innerHTML = `<div class="flex">
       <strong class="mono">${esc(mwn)}</strong>
       <span>CX: <strong>${esc(cx)}</strong></span>
-      <span class="pill p-mut">Route: ${esc(titleCase(route))}</span>
+      <span class="pill p-mut">${esc(titleCase(route))}</span>
       <span>${esc(titleCase(loc || '-'))} (${esc(pin)})</span>
       <span>FE: <strong>${esc(fe)}</strong> ${mdBadge(md)}</span>
       <span class="sub mono">${esc(titleCase(vt))} · ${esc(vn)}</span>
       <span class="sub">Alt: ${esc(alts.join(', ') || '-')}</span>
-      ${hq ? `<span class="pill p-warn">HQ: ${esc(hq.st)} · ${esc(hq.rem)} ${hq.bin ? '· Bin ' + esc(hq.bin) : ''}</span>` : ''}
+      ${hq ? `<span class="pill p-warn">HQ: ${esc(hq.st)} · ${esc(hq.rem)}${hq.bin ? ' · ' + esc(hq.bin) : ''}</span>` : ''}
       ${av ? `<span class="pill p-mut">AVTD: ${esc(av.rem || av.ss)}</span>` : ''}
       <button type="button" class="btn btn-xs ml-a" id="btnCloseSearch">Close</button>
     </div>`;
-    const cs = $('btnCloseSearch');
-    if (cs) cs.addEventListener('click', () => { $('mwnSearch').value = ''; card.style.display = 'none'; });
+    $('btnCloseSearch').addEventListener('click', clearSearch);
+  }
+
+  function clearSearch() {
+    $('mwnSearch').value = '';
+    $('btnClrSearch').style.display = 'none';
+    $('searchCard').style.display = 'none';
+    $('searchCard').innerHTML = '';
+  }
+
+  /* ==================== VERSION MODAL ==================== */
+  function openVersionModal() {
+    $('verTag').textContent = APP_VERSION + ' · ' + APP_UPDATED;
+    $('verBody').innerHTML = CHANGELOG.map(c => `
+      <div class="ver-item">
+        <div class="vh"><span>${esc(c.v)}</span><span class="sub">${esc(c.d)}</span></div>
+        <p>${esc(c.n)}</p>
+      </div>`).join('');
+    $('verModal').style.display = 'flex';
   }
 
   /* ==================== ROUTING & FILE HANDLERS ==================== */
@@ -1756,7 +1574,6 @@
   }
 
   function renderCurrentTab() {
-    if (!BASELINE) return;
     if (state.tab === 'plan') renderPlan();
     else if (state.tab === 'live') renderLive();
     else if (state.tab === 'avtd') renderAvtd();
@@ -1770,10 +1587,7 @@
     let totalKept = 0;
     for (let i = 0; i < files.length; i++) {
       const res = await streamAVTDFile(files[i], append || i > 0);
-      if (res.reroute === 'hq') {
-        await handleHqFile(res.file);
-        return;
-      }
+      if (res.reroute === 'hq') { await handleHqFile(res.file); return; }
       totalKept += res.kept || 0;
     }
     rebuildAll();
@@ -1784,64 +1598,16 @@
   async function handleHqFile(file) {
     if (!file) return;
     const res = await loadHQFile(file);
-    if (res.reroute === 'avtd') {
-      await handleAvtdFiles([res.file], false);
-      return;
-    }
+    if (res.reroute === 'avtd') { await handleAvtdFiles([res.file], false); return; }
     rebuildAll();
     const hasExp = state.hqRows.some(x => x.isExpected);
     switchTab(hasExp ? 'plan' : 'live');
     toast(`Loaded ${res.kept} HQ rows`);
   }
 
-  /* ==================== BOOTSTRAP ==================== */
   document.addEventListener('DOMContentLoaded', () => {
-    // Lock Screen events
-    $('btnUnlock').addEventListener('click', () => tryUnlock($('lockPass').value, $('chkRemember').checked));
-    $('lockPass').addEventListener('keydown', e => {
-      if (e.key === 'Enter') tryUnlock($('lockPass').value, $('chkRemember').checked);
-    });
-    $('btnTogglePw').addEventListener('click', () => {
-      const inp = $('lockPass');
-      const isPw = inp.type === 'password';
-      inp.type = isPw ? 'text' : 'password';
-      $('btnTogglePw').textContent = isPw ? 'Hide' : 'Show';
-    });
-
-    // Change Passcode modal events
-    $('btnPassModal').addEventListener('click', () => {
-      $('newPass1').value = ''; $('newPass2').value = ''; $('pwModalErr').textContent = '';
-      $('pwModal').style.display = 'flex';
-      $('newPass1').focus();
-    });
-    $('btnClosePwModal').addEventListener('click', () => { $('pwModal').style.display = 'none'; });
-    $('btnGenEnc').addEventListener('click', async () => {
-      const p1 = $('newPass1').value, p2 = $('newPass2').value;
-      const err = $('pwModalErr');
-      if (p1.length < 6) { err.textContent = 'Passcode must be at least 6 characters.'; return; }
-      if (p1 !== p2) { err.textContent = 'Passcodes do not match.'; return; }
-      err.textContent = '';
-      const btn = $('btnGenEnc');
-      btn.disabled = true; btn.textContent = 'Encrypting...';
-      try {
-        const encObj = await encryptBaseline(BASELINE, p1);
-        const jsContent = '/* Encrypted Hub Baseline Data (AES-256-GCM + PBKDF2-SHA256) */\nwindow.HUB_ENC_DATA = ' + JSON.stringify(encObj) + ';\n';
-        downloadBlob('data.enc.js', jsContent, 'application/javascript;charset=utf-8;');
-        $('pwModal').style.display = 'none';
-        toast('Downloaded data.enc.js — upload to GitHub');
-      } catch (e) {
-        err.textContent = 'Encryption failed: ' + (e.message || e);
-      } finally {
-        btn.disabled = false; btn.textContent = 'Download New data.enc.js';
-      }
-    });
-
-    // Lock button & idle reset
-    $('btnLock').addEventListener('click', () => lockWorkspace('Locked. Session & CSV data wiped from RAM.'));
-    ['click', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, resetIdleTimer, { passive: true }));
-
-    // App navigation & uploads
     document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.t)));
+
     $('btnUpHq').addEventListener('click', () => $('hqFile').click());
     $('btnUpAvtd').addEventListener('click', () => $('avtdFile').click());
     $('btnAddAvtd').addEventListener('click', () => $('avtdAddFile').click());
@@ -1851,12 +1617,24 @@
     $('avtdAddFile').addEventListener('change', e => { if (e.target.files.length) handleAvtdFiles(e.target.files, true); e.target.value = ''; });
 
     $('btnClear').addEventListener('click', () => {
-      wipeLoadedData();
+      state.avtdRaw = []; state.avtdFiles = []; state.avtdRows = []; state.avtdMap.clear();
+      state.ucidCx.clear(); state.uaidCx.clear();
+      state.liveLearn = { routes: {}, locs: {}, pins: {}, uans: {}, fe: {} };
+      state.hqRaw = []; state.hqFileName = ''; state.hqRows = []; state.hqMap.clear();
+      state.overrides.clear(); state.planAudit = { open: false, scanned: new Set(), active: false }; state.feAudit = {};
+      clearSearch();
       rebuildAll();
-      toast('Cleared all loaded data');
+      toast('Cleared');
     });
 
     $('mwnSearch').addEventListener('input', runHeaderSearch);
+    $('mwnSearch').addEventListener('keydown', e => { if (e.key === 'Escape') clearSearch(); });
+    $('btnClrSearch').addEventListener('click', clearSearch);
+
+    $('btnVer').addEventListener('click', openVersionModal);
+    $('btnCloseVer').addEventListener('click', () => { $('verModal').style.display = 'none'; });
+    $('verModal').addEventListener('click', e => { if (e.target === $('verModal')) $('verModal').style.display = 'none'; });
+
     $('btnBulkGo').addEventListener('click', runBulk);
     $('btnBulkClr').addEventListener('click', () => { $('bulkIn').value = ''; $('bulkOut').innerHTML = ''; $('bulkStat').textContent = ''; state.bulkLast = []; });
     $('btnBulkCopy').addEventListener('click', () => {
@@ -1867,25 +1645,18 @@
     });
     $('btnBulkExp').addEventListener('click', () => {
       if (!state.bulkLast.length) return toast('Run search first');
-      downloadCSV('Bulk_MWN.csv',
+      downloadCSV('Shillong_Bulk_MWN.csv',
         ['MWN','Source','CX_Name','Route','Locality','PIN','Bin','FE','Alt_FE','Mode','Vehicle','Status','Remarks'],
         state.bulkLast.map(x => [x.wb, x.src, x.cx, x.route, x.loc, x.pin, x.bin, x.fe, x.alts, x.md, x.vn, x.st, x.rem])
       );
     });
 
-    // Window drag-and-drop (active only when unlocked)
+    // Window drag-and-drop auto-detection
     let dragC = 0;
-    window.addEventListener('dragenter', e => {
-      if (!BASELINE) return;
-      e.preventDefault(); dragC++; $('dropOv').classList.add('show');
-    });
-    window.addEventListener('dragleave', e => {
-      if (!BASELINE) return;
-      e.preventDefault(); dragC--; if (dragC <= 0) { dragC = 0; $('dropOv').classList.remove('show'); }
-    });
-    window.addEventListener('dragover', e => { if (BASELINE) e.preventDefault(); });
+    window.addEventListener('dragenter', e => { e.preventDefault(); dragC++; $('dropOv').classList.add('show'); });
+    window.addEventListener('dragleave', e => { e.preventDefault(); dragC--; if (dragC <= 0) { dragC = 0; $('dropOv').classList.remove('show'); } });
+    window.addEventListener('dragover', e => e.preventDefault());
     window.addEventListener('drop', async e => {
-      if (!BASELINE) return;
       e.preventDefault(); dragC = 0; $('dropOv').classList.remove('show');
       const files = Array.from(e.dataTransfer.files || []).filter(f => f.name.toLowerCase().endsWith('.csv'));
       if (!files.length) return;
@@ -1898,11 +1669,6 @@
       }
     });
 
-    // Auto-unlock if saved in current tab's sessionStorage
-    try {
-      const saved = sessionStorage.getItem(SESS_KEY);
-      if (saved) { tryUnlock(saved, true); return; }
-    } catch (e) {}
-    $('lockPass').focus();
+    renderCurrentTab();
   });
 })();
